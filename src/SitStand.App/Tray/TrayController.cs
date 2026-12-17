@@ -92,8 +92,9 @@ public sealed class TrayController : IDisposable
 
         // No tooltip on macOS. Re-setting NSStatusBarButton.toolTip every second left the tooltip showing up
         // at random screen positions over other apps after the app had run a while. The menu already shows
-        // the live status there, so the tooltip added nothing.
-        _icon = new TrayIcon { Menu = menu, ToolTipText = IsMacOS ? null : "SitStand" };
+        // the live status there, so the tooltip added nothing. It must be empty, not null: TrayIcon.Attach()
+        // always passes ToolTipText to Avalonia.Native, whose interop throws on null.
+        _icon = new TrayIcon { Menu = menu, ToolTipText = IsMacOS ? string.Empty : "SitStand" };
         // Left-click (Windows/Linux only; macOS opens the menu regardless) goes straight to the dashboard.
         _icon.Clicked += (_, _) => actions.OpenDashboard();
         TrayIcon.SetIcons(Application.Current!, new TrayIcons { _icon });
