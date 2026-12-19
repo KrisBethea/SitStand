@@ -18,11 +18,19 @@ public sealed record TrayActions(
 /// <summary>
 /// The tray icon and its menu. Built in code rather than XAML because half the items change their
 /// text or visibility with state, and a NativeMenu is a plain object graph either way.
-/// The header line is refreshed once a second (cheap — it's a property set) and again whenever the
-/// platform asks via <see cref="NativeMenu.NeedsUpdate"/> right before showing the menu.
+///
+/// The icon is checked once a second and only pushed to the platform when its shape or colour changes.
+/// Menu items differ by platform:
+/// - Windows builds the menu from these properties on each right-click and never raises
+///   <see cref="NativeMenu.NeedsUpdate"/>, so they are refreshed every second. While the menu is closed
+///   that is a managed property set with no native call.
+/// - macOS raises NeedsUpdate synchronously before AppKit draws the menu, so items are refreshed then
+///   and every second while the menu is open, and left alone while it's closed.
 /// </summary>
 public sealed class TrayController : IDisposable
 {
+    private static readonly bool IsMacOS = OperatingSystem.IsMacOS();
+
     private readonly ActivityTracker _tracker;
     private readonly TimeProvider _time;
     private readonly TrayActions _actions;
@@ -42,6 +50,7 @@ public sealed class TrayController : IDisposable
     private (TrayIconRenderer.Shape, Avalonia.Media.Color)? _iconKey;
     private DailyStats? _todayStats;
     private bool _statsDirty = true;
+    private bool _menuOpen;
 
     public TrayController(ActivityTracker tracker, TimeProvider time, TrayActions actions)
     {
@@ -77,9 +86,15 @@ public sealed class TrayController : IDisposable
         menu.Items.Add(Item("Open Data Folder…", actions.OpenDataFolder));
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(Item("Quit SitStand", actions.Quit));
-        menu.NeedsUpdate += (_, _) => Refresh();
+        menu.NeedsUpdate += (_, _) => Refresh(updateMenu: true);
+        menu.Opening += (_, _) => _menuOpen = true;
+        menu.Closed += (_, _) => _menuOpen = false;
 
-        _icon = new TrayIcon { Menu = menu, ToolTipText = "SitStand" };
+        // No tooltip on macOS. Re-setting NSStatusBarButton.toolTip every second left the tooltip showing up
+        // at random screen positions over other apps after the app had run a while. The menu already shows
+        // the live status there, so the tooltip added nothing. It must be empty, not null: TrayIcon.Attach()
+        // always passes ToolTipText to Avalonia.Native, whose interop throws on null.
+        _icon = new TrayIcon { Menu = menu, ToolTipText = IsMacOS ? string.Empty : "SitStand" };
         // Left-click (Windows/Linux only; macOS opens the menu regardless) goes straight to the dashboard.
         _icon.Clicked += (_, _) => actions.OpenDashboard();
         TrayIcon.SetIcons(Application.Current!, new TrayIcons { _icon });
@@ -90,15 +105,25 @@ public sealed class TrayController : IDisposable
             Refresh();
         });
 
-        Refresh();
+        Refresh(updateMenu: true);
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Refresh());
         _timer.Start();
     }
 
-    private void Refresh()
+    private void Refresh(bool updateMenu = false)
     {
         var s = _tracker.Snapshot;
         var settings = _tracker.Settings;
+
+        // Elapsed time moves the icon from green to amber to red, so the icon is checked on every tick on every platform.
+        var key = _renderer.Describe(s);
+        if (_iconKey != key)
+        {
+            _icon.Icon = _renderer.IconFor(s);
+            _iconKey = key;
+        }
+
+        if (IsMacOS && !updateMenu && !_menuOpen) return;
 
         _status.Header = StatusText(s);
         _today.Header = TodayText(s);
@@ -115,14 +140,7 @@ public sealed class TrayController : IDisposable
         _resume.IsVisible = s.IsPaused;
         _resume.Header = s.PausedUntil is { } until ? $"Resume reminders (paused until {until.LocalDateTime:t})" : "Resume reminders";
 
-        _icon.ToolTipText = $"SitStand — {_status.Header}";
-
-        var key = _renderer.Describe(s);
-        if (_iconKey != key)
-        {
-            _icon.Icon = _renderer.IconFor(s);
-            _iconKey = key;
-        }
+        if (!IsMacOS) _icon.ToolTipText = $"SitStand — {_status.Header}";
     }
 
     private string StatusText(TrackerSnapshot s)
