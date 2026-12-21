@@ -6,7 +6,11 @@ public sealed record Reminder(
     DateTimeOffset FiredAt,
     Activity ActivityAtFire,
     ReminderResponse? Response,
-    DateTimeOffset? RespondedAt)
+    DateTimeOffset? RespondedAt,
+    ReminderKind Kind = ReminderKind.Break)
 {
     public bool IsPending => Response is null;
+
+    /// <summary>True for the moving and standing check-ins, which never nag and never change your activity on their own.</summary>
+    public bool IsCheckIn => Kind is ReminderKind.MovingCheckIn or ReminderKind.StandingExercise;
 }

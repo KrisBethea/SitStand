@@ -33,4 +33,28 @@ public enum ReminderResponse
     Skipped,
     /// <summary>No response before the timeout, or the machine went away while the reminder was up.</summary>
     Ignored,
+    /// <summary>A check-in answered with Back to Sitting. (On a break reminder, Back to Sitting is recorded as <see cref="Skipped"/>.)</summary>
+    Sitting,
+    /// <summary>A check-in answered with Still Moving or Still Standing: the activity carries on unchanged.</summary>
+    Continued,
+}
+
+/// <summary>Which reminder fired. Each kind has its own clock; only one reminder is ever pending at a time.</summary>
+public enum ReminderKind
+{
+    /// <summary>
+    /// The sit/stand reminder: you've been sitting (or standing) for the configured interval, time to move.
+    /// Answered with I'm Moving, I'm Standing, Snooze or Skip. Ignoring it brings it back after the snooze duration.
+    /// </summary>
+    Break,
+    /// <summary>
+    /// "Movement Reminder": a check-in after a long stretch in Moving. Answered with Back to Sitting,
+    /// I'm Standing or Still Moving. Ignoring it changes nothing.
+    /// </summary>
+    MovingCheckIn,
+    /// <summary>
+    /// "Standing Movement Reminder": an exercise suggestion that repeats while you stand. Answered with
+    /// I'm Moving, Still Standing or Back to Sitting. Ignoring it changes nothing.
+    /// </summary>
+    StandingExercise,
 }

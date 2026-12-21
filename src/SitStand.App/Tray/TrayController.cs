@@ -147,6 +147,7 @@ public sealed class TrayController : IDisposable
     {
         var text = $"{Formatting.Label(s.Activity)}: {Formatting.Clock(s.Elapsed)}";
         if (s.IsPaused) text += "  ·  paused";
+        else if (s.PendingReminder is { Kind: ReminderKind.MovingCheckIn }) text += "  ·  checking in";
         else if (s.HasPendingReminder) text += "  ·  time to move";
         else if (s.SnoozeCount > 0) text += $"  ·  snoozed ×{s.SnoozeCount}";
         else if (!s.IsWithinActiveHours) text += "  ·  outside active hours";

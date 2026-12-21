@@ -29,6 +29,9 @@ public sealed class ActivityTracker
     // Per-process state. Deliberately not persisted: a restart clears snoozes and pauses.
     private DateTimeOffset _lastTickAt;
     private DateTimeOffset _reminderAnchor;
+    // The check-in clock (moving check-in, standing exercise). Restarts when the stretch changes, when any reminder
+    // fires, and on Still Moving / Still Standing. Rebuilt from history at startup so a restart can't re-ask early.
+    private DateTimeOffset _checkInAnchor;
     private DateTimeOffset? _snoozedUntil;
     private DateTimeOffset? _pausedUntil;
     private int _snoozeCount;
@@ -112,6 +115,7 @@ public sealed class ActivityTracker
             }
 
             ResetStretch(Current.StartedAt);
+            _checkInAnchor = CheckInAnchorFromHistory(Current);
             _lastTickAt = now;
             _initialized = true;
             _log.LogInformation("Tracker initialized: {Activity} since {Since:t}", Current.Activity, Current.StartedAt);
@@ -145,17 +149,21 @@ public sealed class ActivityTracker
             if (History.PendingReminder is { } pending && now - pending.FiredAt >= _settings.ReminderTimeout)
             {
                 Respond(pending, ReminderResponse.Ignored, now);
-                _snoozedUntil = now + _settings.SnoozeDuration; // re-nag later rather than never
+                // A missed break reminder comes back after the snooze duration rather than never. A missed check-in
+                // changes nothing: the next one is already scheduled one interval after this one fired.
+                if (!pending.IsCheckIn) _snoozedUntil = now + _settings.SnoozeDuration;
                 changed = true;
             }
 
             if (History.PendingReminder is null
-                && ComputeNextReminderAt(now) is { } due
-                && now >= due
+                && DueReminderKind(now) is { } kind
                 && IsWithinActiveHours(now))
             {
-                fired = new Reminder(Guid.NewGuid(), now, Current.Activity, null, null);
-                Apply(new ReminderFired(fired.Id, now, fired.ActivityAtFire));
+                fired = new Reminder(Guid.NewGuid(), now, Current.Activity, null, null, kind);
+                Apply(new ReminderFired(fired.Id, now, fired.ActivityAtFire, kind));
+                // Any reminder restarts the check-in clock, so a check-in that came due at the same moment is
+                // absorbed rather than queued up behind this one.
+                _checkInAnchor = now;
                 changed = true;
             }
         }
@@ -197,9 +205,34 @@ public sealed class ActivityTracker
             EnsureInitialized();
             if (Current.Activity == Activity.Sitting) return;
             var now = Now;
-            // Sitting down in answer to a standing reminder isn't moving; treat it as a skip.
-            RespondToPending(ReminderResponse.Skipped, now);
+            // Sitting down in answer to a break reminder isn't moving; treat it as a skip. A check-in only asked
+            // what you're doing, so "sitting" is a complete answer and is recorded as such.
+            RespondToPending(History.PendingReminder is { IsCheckIn: true } ? ReminderResponse.Sitting : ReminderResponse.Skipped, now);
             Transition(Activity.Sitting, now, SegmentSource.UserAction);
+        }
+        RaiseStateChanged();
+    }
+
+    /// <summary>
+    /// Still Moving / Still Standing: answer a check-in by carrying on. The stretch, its recorded duration and
+    /// the movement-break count are untouched; only the check-in clock restarts from now.
+    /// </summary>
+    public void ContinueActivity()
+    {
+        lock (_gate)
+        {
+            EnsureInitialized();
+            var now = Now;
+            var pending = History.PendingReminder;
+            RespondToPending(ReminderResponse.Continued, now);
+            _checkInAnchor = now;
+            // The UI offers this only on check-ins. Should it answer a break reminder, restart that clock too, as Skip
+            // does, so the reminder can't come straight back on the next tick.
+            if (pending is { IsCheckIn: false })
+            {
+                _reminderAnchor = now;
+                _snoozedUntil = null;
+            }
         }
         RaiseStateChanged();
     }
@@ -313,6 +346,7 @@ public sealed class ActivityTracker
     private void ResetStretch(DateTimeOffset at)
     {
         _reminderAnchor = at;
+        _checkInAnchor = at;
         _snoozedUntil = null;
         _snoozeCount = 0;
     }
@@ -352,14 +386,53 @@ public sealed class ActivityTracker
         _ => null,
     };
 
-    private DateTimeOffset? ComputeNextReminderAt(DateTimeOffset now)
-    {
-        if (IntervalFor(Current.Activity) is not { } interval) return null;
+    private DateTimeOffset? ComputeNextReminderAt(DateTimeOffset now) =>
+        IntervalFor(Current.Activity) is { } interval ? Defer(_reminderAnchor + interval, now) : null;
 
-        var due = _reminderAnchor + interval;
+    private (ReminderKind Kind, TimeSpan? Interval) CheckInFor(Activity activity) => activity switch
+    {
+        Activity.Moving => (ReminderKind.MovingCheckIn, _settings.MovingReminderInterval),
+        Activity.Standing => (ReminderKind.StandingExercise, _settings.StandingExerciseReminderInterval),
+        _ => (default, null),
+    };
+
+    private DateTimeOffset? ComputeNextCheckInAt(DateTimeOffset now) =>
+        CheckInFor(Current.Activity).Interval is { } interval ? Defer(_checkInAnchor + interval, now) : null;
+
+    /// <summary>Snooze and pause hold back every kind of reminder alike.</summary>
+    private DateTimeOffset Defer(DateTimeOffset due, DateTimeOffset now)
+    {
         if (_snoozedUntil is { } snoozed && snoozed > due) due = snoozed;
         if (_pausedUntil is { } paused && paused > now && paused > due) due = paused;
         return due;
+    }
+
+    /// <summary>
+    /// The reminder to fire now, if any. When the break reminder and a check-in are due together (standing for
+    /// 90 minutes is also the third 30-minute exercise reminder), only the break reminder fires: it is the
+    /// established one and carries Snooze and Skip, and firing it restarts the check-in clock.
+    /// </summary>
+    private ReminderKind? DueReminderKind(DateTimeOffset now)
+    {
+        if (ComputeNextReminderAt(now) is { } due && now >= due) return ReminderKind.Break;
+        if (ComputeNextCheckInAt(now) is { } checkIn && now >= checkIn) return CheckInFor(Current.Activity).Kind;
+        return null;
+    }
+
+    /// <summary>
+    /// Where the check-in clock stood when the previous run stopped: the last reminder fired in this stretch, or
+    /// the last Still Moving / Still Standing, whichever is later. Without this a restart would re-ask at once.
+    /// </summary>
+    private DateTimeOffset CheckInAnchorFromHistory(Segment stretch)
+    {
+        var anchor = stretch.StartedAt;
+        foreach (var reminder in History.Reminders)
+        {
+            if (reminder.FiredAt < stretch.StartedAt) continue;
+            var at = reminder is { Response: ReminderResponse.Continued, RespondedAt: { } answered } ? answered : reminder.FiredAt;
+            if (at > anchor) anchor = at;
+        }
+        return anchor;
     }
 
     private bool IsWithinActiveHours(DateTimeOffset now)
@@ -383,7 +456,8 @@ public sealed class ActivityTracker
             PausedUntil: _pausedUntil is { } p && p > now ? p : null,
             SnoozeCount: _snoozeCount,
             PendingReminder: History.PendingReminder,
-            IsWithinActiveHours: IsWithinActiveHours(now));
+            IsWithinActiveHours: IsWithinActiveHours(now),
+            NextCheckInAt: ComputeNextCheckInAt(now));
     }
 
     private void RaiseStateChanged()

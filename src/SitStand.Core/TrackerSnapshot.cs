@@ -14,8 +14,12 @@ public sealed record TrackerSnapshot(
     DateTimeOffset? PausedUntil,
     int SnoozeCount,
     Reminder? PendingReminder,
-    bool IsWithinActiveHours)
+    bool IsWithinActiveHours,
+    DateTimeOffset? NextCheckInAt)
 {
+    // ReminderInterval, NextReminderAt and ReminderProgress describe the sit/stand (break) reminder only, which
+    // drives the icon colour. NextCheckInAt is the moving check-in or the standing exercise reminder.
+
     public bool IsPaused => PausedUntil is not null;
     public bool HasPendingReminder => PendingReminder is not null;
 

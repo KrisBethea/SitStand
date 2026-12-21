@@ -23,6 +23,7 @@ public sealed class AppShell : IDisposable
     private readonly SingleInstanceGuard _instance;
     private TrayController? _tray;
     private AlertWindow? _alert;
+    private Guid _alertFor;
     private DashboardWindow? _dashboard;
 
     private AppShell(IClassicDesktopStyleApplicationLifetime desktop, AppHost host, SingleInstanceGuard instance)
@@ -77,15 +78,25 @@ public sealed class AppShell : IDisposable
     {
         if (_alert is not null)
         {
-            _alert.Activate();
-            return;
+            if (_alertFor == reminder.Id)
+            {
+                _alert.Activate();
+                return;
+            }
+            // The reminder on screen timed out and a different one fired on the same tick (possible now that
+            // there is more than one kind). Never two windows, and never old wording on the new reminder's buttons.
+            _alert.Close();
         }
 
         var vm = new AlertViewModel(_host.Tracker, reminder);
         var window = new AlertWindow { DataContext = vm };
         vm.RequestClose += () => window.Close();
-        window.Closed += (_, _) => _alert = null;
+        window.Closed += (_, _) =>
+        {
+            if (_alert == window) _alert = null;
+        };
         _alert = window;
+        _alertFor = reminder.Id;
         window.Show();
         window.Activate();
     }

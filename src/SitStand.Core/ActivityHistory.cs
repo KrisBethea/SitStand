@@ -81,7 +81,7 @@ public sealed class ActivityHistory
         if (PendingReminder is { } stale)
             ReplaceReminder(stale with { Response = ReminderResponse.Ignored, RespondedAt = e.At });
 
-        var reminder = new Reminder(e.ReminderId, e.At, e.Activity, null, null);
+        var reminder = new Reminder(e.ReminderId, e.At, e.Activity, null, null, e.Kind);
         _reminderIndex[reminder.Id] = _reminders.Count;
         _reminders.Add(reminder);
         PendingReminder = reminder;
