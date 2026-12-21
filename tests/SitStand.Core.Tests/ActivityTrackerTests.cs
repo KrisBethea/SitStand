@@ -252,10 +252,14 @@ public class ActivityTrackerTests
         Assert.Equal(2, h.Fired.Count);
     }
 
+    // The next three tests are about the standing (break) reminder on its own, so they switch off the 30-minute
+    // standing exercise reminder, which would otherwise fire first. StandingExerciseTests covers the two together.
+    private static readonly TrackerSettings StandingReminderOnly = new() { StandingExerciseReminderInterval = null };
+
     [Fact]
     public void Standing_uses_its_own_longer_interval()
     {
-        var h = new TrackerHarness();
+        var h = new TrackerHarness(StandingReminderOnly);
 
         h.Tracker.StartStanding();
         h.Advance(Minutes(50));
@@ -269,7 +273,7 @@ public class ActivityTrackerTests
     [Fact]
     public void Standing_reminders_can_be_disabled()
     {
-        var h = new TrackerHarness(new TrackerSettings { StandingReminderInterval = null });
+        var h = new TrackerHarness(StandingReminderOnly with { StandingReminderInterval = null });
 
         h.Tracker.StartStanding();
         h.Advance(Hours(5));
@@ -281,7 +285,7 @@ public class ActivityTrackerTests
     [Fact]
     public void Back_to_sitting_from_a_standing_alert_is_a_skip()
     {
-        var h = new TrackerHarness();
+        var h = new TrackerHarness(StandingReminderOnly);
 
         h.Tracker.StartStanding();
         h.Advance(Minutes(90));

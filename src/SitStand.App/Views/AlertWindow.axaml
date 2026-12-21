@@ -4,7 +4,7 @@
         x:Class="SitStand.App.Views.AlertWindow"
         x:DataType="vm:AlertViewModel"
         Title="SitStand"
-        Width="440"
+        Width="480"
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterScreen"
@@ -13,20 +13,31 @@
         ShowActivated="True"
         WindowDecorations="BorderOnly">
 
-  <Border Padding="28,24,28,24">
+  <Border Padding="24">
     <StackPanel Spacing="18">
-      <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
       <TextBlock Text="{Binding Message}" FontSize="14" TextWrapping="Wrap" Opacity="0.85" />
+      <TextBlock Text="{Binding Suggestion}" IsVisible="{Binding HasSuggestion}"
+                 FontSize="14" FontWeight="Medium" TextWrapping="Wrap" />
 
-      <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
-        <Button Classes="accent" Command="{Binding MovingCommand}" Content="I'm Moving" MinWidth="110" />
-        <Button Command="{Binding StandingCommand}" Content="I'm Standing" MinWidth="110" IsVisible="{Binding ShowStanding}" />
-        <Button Command="{Binding SnoozeCommand}" Content="{Binding SnoozeLabel}" MinWidth="110" />
-        <Button Command="{Binding SkipCommand}" Content="Skip" MinWidth="70" />
-      </StackPanel>
+      <!-- The buttons depend on the kind of reminder; the view model lists them in order. They wrap onto a
+           second, centred row rather than run off the edge if they don't fit (larger text, longer labels). -->
+      <ItemsControl ItemsSource="{Binding Actions}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8" ItemsAlignment="Center" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:AlertAction">
+            <Button Content="{Binding Label}" Command="{Binding Command}"
+                    Classes.accent="{Binding IsPrimary}" MinWidth="{Binding MinWidth}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
 
-      <TextBlock Text="No answer for a few minutes counts as ignored."
-                 FontSize="11" Opacity="0.55" HorizontalAlignment="Center" />
+      <TextBlock Text="{Binding Footnote}"
+                 FontSize="11" Opacity="0.55" HorizontalAlignment="Center" TextWrapping="Wrap" />
     </StackPanel>
   </Border>
 </Window>

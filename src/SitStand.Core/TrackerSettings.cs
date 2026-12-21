@@ -15,6 +15,34 @@ public sealed record TrackerSettings
     /// </summary>
     public TimeSpan? StandingReminderInterval { get; init; } = TimeSpan.FromMinutes(90);
 
+    /// <summary>
+    /// How long you can be in I'm Moving before a check-in asks whether you're still moving, and how long
+    /// Still Moving (or an unanswered check-in) waits before asking again. Null disables it.
+    /// </summary>
+    public TimeSpan? MovingReminderInterval { get; init; } = TimeSpan.FromMinutes(90);
+
+    /// <summary>
+    /// How often, while standing, a reminder suggests some movement or gentle exercise. Repeats for as long as you
+    /// keep standing. Runs alongside <see cref="StandingReminderInterval"/>; when both are due together only the
+    /// standing reminder is shown. Null disables it.
+    /// </summary>
+    public TimeSpan? StandingExerciseReminderInterval { get; init; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>The exercise suggestions, shown one per standing exercise reminder, in order. Empty (or null) shows none.</summary>
+    public TextList ExerciseSuggestions { get; init; } = DefaultExerciseSuggestions;
+
+    public static TextList DefaultExerciseSuggestions { get; } = new(
+    [
+        "March in place.",
+        "Gently stretch your legs.",
+        "Touch or reach toward your toes, as comfortable.",
+        "Do some calf raises.",
+        "Alternate lifting your knees.",
+        "Shift your weight from side to side.",
+        "Take a short walk.",
+        "Do some gentle squats.",
+    ]);
+
     /// <summary>How long a snooze pushes the next reminder out. Also used as the re-nag delay after an ignored reminder.</summary>
     public TimeSpan SnoozeDuration { get; init; } = TimeSpan.FromMinutes(10);
 
@@ -45,6 +73,8 @@ public sealed record TrackerSettings
     {
         if (SittingReminderInterval <= TimeSpan.Zero) throw Invalid(nameof(SittingReminderInterval), "must be positive");
         if (StandingReminderInterval is { } s && s <= TimeSpan.Zero) throw Invalid(nameof(StandingReminderInterval), "must be positive or null");
+        if (MovingReminderInterval is { } m && m <= TimeSpan.Zero) throw Invalid(nameof(MovingReminderInterval), "must be positive or null");
+        if (StandingExerciseReminderInterval is { } e && e <= TimeSpan.Zero) throw Invalid(nameof(StandingExerciseReminderInterval), "must be positive or null");
         if (SnoozeDuration <= TimeSpan.Zero) throw Invalid(nameof(SnoozeDuration), "must be positive");
         if (ReminderTimeout <= TimeSpan.Zero) throw Invalid(nameof(ReminderTimeout), "must be positive");
         if (GapThreshold < TimeSpan.FromSeconds(30)) throw Invalid(nameof(GapThreshold), "must be at least 30 seconds");

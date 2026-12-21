@@ -18,7 +18,7 @@ src/
   SitStand.Storage/     Append-only JSONL journal, heartbeat file, settings.json, per-OS paths.
   SitStand.App/         Avalonia shell: tray icon + native menu, alert window, dashboard.
 tests/
-  SitStand.Core.Tests/  70 tests against FakeTimeProvider: sleep, snooze, skip, midnight, DST, restarts.
+  SitStand.Core.Tests/  120 tests against FakeTimeProvider: sleep, snooze, skip, check-ins, midnight, DST, restarts.
 scripts/
   bundle-macos.sh       Builds a menu-bar-only SitStand.app.
 ```
@@ -70,13 +70,31 @@ Icon shape is the activity (disc = sitting, bar = standing, ring = moving); colo
 
 ### The alert
 
-When a reminder is due, a small always-on-top window appears centre-screen with **I'm Moving / I'm Standing / Snooze / Skip**. It is deliberately *not* an OS notification: toasts get swallowed by Focus Assist / Do Not Disturb, need per-platform registration, and vanish into a notification centre — the opposite of what an interrupt is for.
+When a reminder is due, a small always-on-top window appears centre-screen. It is deliberately *not* an OS notification: toasts get swallowed by Focus Assist / Do Not Disturb, need per-platform registration, and vanish into a notification centre — the opposite of what an interrupt is for.
+
+There are three kinds of reminder. They share the one window, and only one is ever on screen.
+
+**Time to move** — after `sittingReminderInterval` sitting or `standingReminderInterval` standing. Buttons: **I'm Moving / I'm Standing / Snooze / Skip**.
 
 - **I'm Moving** — closes the sitting stretch, opens a `Moving` segment. Click **Back to Sitting** when you return.
 - **I'm Standing** — opens a `Standing` stretch. Standing still is also sedentary, so it gets its own (longer) reminder interval rather than switching reminders off.
 - **Snooze** — pushes the reminder out; the sitting stretch keeps accumulating. The menu shows `snoozed ×N`.
 - **Skip** — restarts the reminder clock from now; the sitting stretch keeps running.
 - **No answer for `reminderTimeout`** (default 3 min) — recorded as `Ignored`; the reminder comes back after `snoozeDuration`.
+
+**Movement Reminder** — after `movingReminderInterval` (default 90 min) in I'm Moving: *"You've been moving for 90 minutes. Just checking in to see if you're still moving."* Buttons: **Back to Sitting / I'm Standing / Still Moving**.
+
+- **Still Moving** — the next check-in comes one full interval later. The moving stretch carries on: its recorded time is not reset and it is still one movement break.
+- **No answer** — recorded as `Ignored` and nothing else changes: you stay in Moving, and the next check-in comes one interval after this one appeared (not after `snoozeDuration`).
+
+**Standing Movement Reminder** — every `standingExerciseReminderInterval` (default 30 min) while you stand: *"You've been standing for 30 minutes."* plus one suggestion from `exerciseSuggestions`, taken in turn. Buttons: **I'm Moving / Still Standing / Back to Sitting**.
+
+- **Still Standing** — restarts only the exercise clock. The standing time and the 90-minute standing reminder are untouched.
+- **No answer** — recorded as `Ignored`; you stay standing, and the next suggestion comes 30 minutes after this one appeared.
+- Only **I'm Moving** records a movement break. Still Standing and ignoring never do.
+- At 90 minutes the standing reminder and the third exercise reminder fall due together. Only the standing reminder appears, and the exercise clock restarts from then, so the next suggestion is at 120 minutes. More generally, whenever a reminder fires, the exercise clock restarts. A reminder that is still on screen holds back any other until it is answered or times out.
+
+All three kinds respect pause, snooze (the menu's Snooze holds back the next one, whichever kind), active hours and sleep. After a quick restart, the check-in clocks pick up from the journal rather than starting over. The suggestion rotation is counted from the journal too, so it carries on across restarts.
 
 ## Settings
 
@@ -86,6 +104,18 @@ When a reminder is due, a small always-on-top window appears centre-screen with 
 {
   "sittingReminderInterval": "00:50:00",
   "standingReminderInterval": "01:30:00",   // null disables standing reminders
+  "movingReminderInterval": "01:30:00",     // Movement Reminder check-in while moving; null disables it
+  "standingExerciseReminderInterval": "00:30:00", // Standing Movement Reminder, repeats while standing; null disables it
+  "exerciseSuggestions": [                  // shown in order, one per standing exercise reminder; [] for none
+    "March in place.",
+    "Gently stretch your legs.",
+    "Touch or reach toward your toes, as comfortable.",
+    "Do some calf raises.",
+    "Alternate lifting your knees.",
+    "Shift your weight from side to side.",
+    "Take a short walk.",
+    "Do some gentle squats."
+  ],
   "snoozeDuration": "00:10:00",
   "reminderTimeout": "00:03:00",            // unanswered alert → Ignored
   "gapThreshold": "00:05:00",               // silence longer than this = machine was asleep / app wasn't running
@@ -96,6 +126,8 @@ When a reminder is due, a small always-on-top window appears centre-screen with 
 ```
 
 `days` accepts flag names: `Monday`, …, `Weekdays`, `Weekend`, `EveryDay`, or combinations like `"Weekdays, Saturday"`. Tracking runs regardless of active hours; only reminders are gated. Comments and trailing commas are tolerated.
+
+A settings file from an earlier version keeps working: any key it doesn't mention takes the default shown above, so both new reminders are switched on at their default intervals. Set either interval to `null` to switch it off. Intervals must be positive. A bad value makes the whole file fall back to defaults, and the error is logged.
 
 ## Data
 
@@ -127,6 +159,8 @@ The journal is one JSON object per line, append-only, one file per year:
 
 Nothing is ever rewritten. A bad line is skipped with a warning in the log. Hand-editing is fine; the `type` property can be anywhere in the object. `source` tells you whether a boundary was a click (`UserAction`), a restart (`Startup`), or inferred (`GapInferred`, `AutoClosed`).
 
+A `reminder-fired` line for a check-in carries `"kind":"MovingCheckIn"` or `"kind":"StandingExercise"`. A break reminder has no `kind`, which keeps those lines exactly as they were, and older journals read as before. A check-in's `response` is what you chose: `Moving`, `Standing`, `Sitting`, `Continued` (Still Moving / Still Standing) or `Ignored`. Back to Sitting on a "time to move" reminder is still recorded as `Skipped`.
+
 ## macOS bundle
 
 ```bash
@@ -155,6 +189,8 @@ Unsigned executables get a SmartScreen warning on other machines. That's a code-
 - [ ] Set `activeHours` to a window that excludes now. Confirm no alerts and `outside active hours` in the header.
 - [ ] Work past midnight (or set `dayStartsAt` to a minute from now). Today's totals should split cleanly.
 - [ ] On macOS, confirm the alert window actually comes to the front over a full-screen app. This is the one place Avalonia + `LSUIElement` might need attention.
+- [ ] Set `movingReminderInterval` to `00:02:00`, click **I'm Moving**, and wait. The Movement Reminder should appear; **Still Moving** should keep `Moving:` counting and bring it back two minutes later.
+- [ ] Set `standingExerciseReminderInterval` to `00:01:00`, click **I'm Standing**, and answer **Still Standing** a few times. Each reminder should show the next suggestion in the list, and the dashboard should show no new movement break.
 
 ## Known gaps (deliberate, for v0)
 

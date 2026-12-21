@@ -22,7 +22,15 @@ public sealed record SegmentOpened(Guid SegmentId, Activity Activity, DateTimeOf
 public sealed record SegmentClosed(Guid SegmentId, DateTimeOffset At, SegmentSource Source)
     : JournalEntry(At);
 
-public sealed record ReminderFired(Guid ReminderId, DateTimeOffset At, Activity Activity)
+/// <remarks>
+/// <see cref="Kind"/> is left out of the line when it is <see cref="ReminderKind.Break"/>, so break reminders are
+/// written exactly as before, and lines written before kinds existed read back as break reminders.
+/// </remarks>
+public sealed record ReminderFired(
+    Guid ReminderId,
+    DateTimeOffset At,
+    Activity Activity,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ReminderKind Kind = ReminderKind.Break)
     : JournalEntry(At);
 
 public sealed record ReminderResponded(Guid ReminderId, DateTimeOffset At, ReminderResponse Response)

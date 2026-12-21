@@ -52,7 +52,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IDisposable
         var today = DayWindow.DayOf(now, settings.DayStartsAt, zone);
 
         Status = $"{Formatting.Label(snapshot.Activity)} for {Formatting.Clock(snapshot.Elapsed)}"
-                 + (snapshot.NextReminderAt is { } due && !snapshot.HasPendingReminder
+                 + (Earliest(snapshot.NextReminderAt, snapshot.NextCheckInAt) is { } due && !snapshot.HasPendingReminder
                      ? $" · next reminder {(due > now ? "in " + Formatting.Coarse(due - now) : "due")}"
                      : "");
 
@@ -79,6 +79,9 @@ public sealed partial class DashboardViewModel : ViewModelBase, IDisposable
         }
         while (Days.Count > days.Count) Days.RemoveAt(Days.Count - 1);
     }
+
+    private static DateTimeOffset? Earliest(DateTimeOffset? a, DateTimeOffset? b) =>
+        a is null ? b : b is null ? a : a < b ? a : b;
 
     private static string RemindersText(DailyStats s)
     {
