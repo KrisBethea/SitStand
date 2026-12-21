@@ -4,7 +4,7 @@
         x:Class="SitStand.App.Views.AlertWindow"
         x:DataType="vm:AlertViewModel"
         Title="SitStand"
-        Width="440"
+        Width="480"
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterScreen"
@@ -13,18 +13,19 @@
         ShowActivated="True"
         WindowDecorations="BorderOnly">
 
-  <Border Padding="28,24,28,24">
+  <Border Padding="24">
     <StackPanel Spacing="18">
       <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
       <TextBlock Text="{Binding Message}" FontSize="14" TextWrapping="Wrap" Opacity="0.85" />
       <TextBlock Text="{Binding Suggestion}" IsVisible="{Binding HasSuggestion}"
                  FontSize="14" FontWeight="Medium" TextWrapping="Wrap" />
 
-      <!-- The buttons depend on the kind of reminder; the view model lists them in order. -->
-      <ItemsControl ItemsSource="{Binding Actions}" HorizontalAlignment="Center">
+      <!-- The buttons depend on the kind of reminder; the view model lists them in order. They wrap onto a
+           second, centred row rather than run off the edge if they don't fit (larger text, longer labels). -->
+      <ItemsControl ItemsSource="{Binding Actions}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" Spacing="10" />
+            <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8" ItemsAlignment="Center" />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>

@@ -28,7 +28,7 @@ public sealed class AlertViewModel : ViewModelBase
         var settings = tracker.Settings;
         var actions = new List<AlertAction>();
 
-        void Add(string label, Action command, bool primary = false, double minWidth = 110) =>
+        void Add(string label, Action command, bool primary = false, double minWidth = 100) =>
             actions.Add(new AlertAction(label, new RelayCommand(() =>
             {
                 command();
