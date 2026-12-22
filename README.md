@@ -16,11 +16,16 @@ Cross-platform .NET 10 + Avalonia. Runs on macOS (Apple Silicon and Intel) and W
 src/
   SitStand.Core/        Domain, tracker, scheduler, stats. Zero UI dependencies. This is the app.
   SitStand.Storage/     Append-only JSONL journal, heartbeat file, settings.json, per-OS paths.
-  SitStand.App/         Avalonia shell: tray icon + native menu, alert window, dashboard.
+  SitStand.App/         Avalonia shell: tray icon + native menu, alert window, dashboard, About window.
 tests/
-  SitStand.Core.Tests/  120 tests against FakeTimeProvider: sleep, snooze, skip, check-ins, midnight, DST, restarts.
+  SitStand.Core.Tests/  146 tests. Tracker behaviour against FakeTimeProvider (sleep, snooze, skip, check-ins,
+                        midnight, DST, restarts), plus version metadata and the icon files.
+artwork/
+  SitStand-icon.png     Master app icon artwork, 1024 x 1024. The icon files below are generated from it.
 scripts/
   bundle-macos.sh       Builds a menu-bar-only SitStand.app.
+  generate-icons.cs     Regenerates the Windows .ico and macOS .icns from the master artwork.
+Directory.Build.props   Version, product name, copyright: the one place they are set.
 ```
 
 Key types:
@@ -63,10 +68,13 @@ Open Settings File…
 Reload Settings
 Open Data Folder…
 ────────────────────────────
+About SitStand
 Quit SitStand
 ```
 
-Icon shape is the activity (disc = sitting, bar = standing, ring = moving); colour is urgency (green → amber at 75 % of the interval → red when due or overdue; grey when paused). On Windows, left-click opens the dashboard; right-click opens the menu. On macOS, click opens the menu.
+Icon shape is the activity (disc = sitting, bar = standing, ring = moving); colour is urgency (green → amber at 75 % of the interval → red when due or overdue; grey when paused). On Windows, left-click opens the dashboard; right-click opens the menu. On macOS, click opens the menu. These tray and menu-bar icons are drawn at run time and are separate from the app icon (see [App icon](#app-icon)).
+
+**About SitStand** shows the version, the Git commit it was built from, the operating system and architecture, the development team, and a link to the GitHub repository. The version, commit and system lines can be selected and copied into a bug report.
 
 ### The alert
 
@@ -161,21 +169,62 @@ Nothing is ever rewritten. A bad line is skipped with a warning in the log. Hand
 
 A `reminder-fired` line for a check-in carries `"kind":"MovingCheckIn"` or `"kind":"StandingExercise"`. A break reminder has no `kind`, which keeps those lines exactly as they were, and older journals read as before. A check-in's `response` is what you chose: `Moving`, `Standing`, `Sitting`, `Continued` (Still Moving / Still Standing) or `Ignored`. Back to Sitting on a "time to move" reminder is still recorded as `Skipped`.
 
+## Version and build information
+
+The version is set once, as `VersionPrefix` in [Directory.Build.props](Directory.Build.props), along with the product name, description and copyright. The .NET SDK turns these into the assembly's version attributes. The About window, the Windows exe's version resource and the macOS `Info.plist` all take the version from there, so no UI file contains a version number.
+
+| Build | Command | Version |
+| --- | --- | --- |
+| Development (default) | `dotnet build`, `dotnet run`, any publish | `0.3.0-dev`, with a **Development build** label in About |
+| Official release | add `-p:OfficialRelease=true` | `0.3.0` |
+
+The SDK appends the Git commit automatically, so the full informational version is `0.3.0-dev+<40-character commit hash>`. About shows the first seven characters; hover over them for the full hash. A build from a source archive with no `.git` folder shows the commit as *not recorded*.
+
+Where the version appears:
+
+- **About SitStand**: version, development label, commit, operating system and architecture.
+- **Windows**: in the exe's Properties, the Details tab shows the product version (with the commit), file version `0.3.0.0` and copyright.
+- **macOS**: Finder's Get Info shows `0.3.0`. `bundle-macos.sh` writes `VersionPrefix` into `CFBundleShortVersionString` and `CFBundleVersion`, because macOS only accepts numbers there. The `0.0.0` in the checked-in `Info.plist` is a placeholder.
+
+To prepare a release, change `VersionPrefix`, then build with `-p:OfficialRelease=true`. Tagging and publishing a release are separate manual steps.
+
+## App icon
+
+The master artwork is [artwork/SitStand-icon.png](artwork/SitStand-icon.png): 1024 x 1024, transparent outside the rounded square. These files are generated from it and committed:
+
+| File | Used for |
+| --- | --- |
+| `src/SitStand.App/Assets/SitStand.ico` | Windows exe icon (File Explorer, taskbar) and window title bars. 16 to 256 px. |
+| `src/SitStand.App/Assets/SitStand-512.png` | The icon in the About window. |
+| `src/SitStand.App/macos/AppIcon.icns` | The macOS app bundle icon (Finder, Get Info). 16 to 1024 px, standard and Retina. |
+
+After changing the artwork, regenerate them:
+
+```bash
+dotnet run scripts/generate-icons.cs
+```
+
+The script uses SkiaSharp, which NuGet downloads the first time. The app itself does not use SkiaSharp and makes no network calls.
+
 ## macOS bundle
 
 ```bash
-./scripts/bundle-macos.sh              # osx-arm64 → artifacts/SitStand.app
+./scripts/bundle-macos.sh                          # osx-arm64 → artifacts/SitStand.app, development build
+OFFICIAL_RELEASE=true ./scripts/bundle-macos.sh    # official release build
 ```
 
-The bundle sets `LSUIElement` (no Dock icon) and is ad-hoc signed, which is enough to run on the machine that built it. If you copy it elsewhere Gatekeeper will object until you either strip the quarantine attribute (`xattr -dr com.apple.quarantine SitStand.app`) or sign with a Developer ID and notarize. Change `CFBundleIdentifier` in `src/SitStand.App/macos/Info.plist` before doing that.
+The bundle sets `LSUIElement` (no Dock icon), includes `AppIcon.icns`, takes its version from `Directory.Build.props`, and is ad-hoc signed, which is enough to run on the machine that built it. If you copy it elsewhere Gatekeeper will object until you either strip the quarantine attribute (`xattr -dr com.apple.quarantine SitStand.app`) or sign with a Developer ID and notarize. Change `CFBundleIdentifier` in `src/SitStand.App/macos/Info.plist` before doing that.
+
+If Finder keeps showing an old icon after a rebuild, run `touch artifacts/SitStand.app` or move the app to another folder and back.
 
 ## Windows publish
 
 ```bash
 dotnet publish src/SitStand.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o artifacts/win-x64
+# official release build: add -p:OfficialRelease=true
 ```
 
-Unsigned executables get a SmartScreen warning on other machines. That's a code-signing certificate problem, not a code problem.
+`SitStand.exe` carries the app icon and version details. Unsigned executables get a SmartScreen warning on other machines. That's a code-signing certificate problem, not a code problem.
 
 ## Verifying it (suggested first-week checklist)
 
@@ -191,6 +240,7 @@ Unsigned executables get a SmartScreen warning on other machines. That's a code-
 - [ ] On macOS, confirm the alert window actually comes to the front over a full-screen app. This is the one place Avalonia + `LSUIElement` might need attention.
 - [ ] Set `movingReminderInterval` to `00:02:00`, click **I'm Moving**, and wait. The Movement Reminder should appear; **Still Moving** should keep `Moving:` counting and bring it back two minutes later.
 - [ ] Set `standingExerciseReminderInterval` to `00:01:00`, click **I'm Standing**, and answer **Still Standing** a few times. Each reminder should show the next suggestion in the list, and the dashboard should show no new movement break.
+- [ ] Open **About SitStand** from the menu. The version, commit and system should match the build, in both light and dark mode, and the GitHub link should open in your browser.
 
 ## Known gaps (deliberate, for v0)
 

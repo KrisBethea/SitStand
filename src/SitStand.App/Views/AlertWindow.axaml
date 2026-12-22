@@ -4,6 +4,7 @@
         x:Class="SitStand.App.Views.AlertWindow"
         x:DataType="vm:AlertViewModel"
         Title="SitStand"
+        Icon="/Assets/SitStand.ico"
         Width="480"
         SizeToContent="Height"
         CanResize="False"

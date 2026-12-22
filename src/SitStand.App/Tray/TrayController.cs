@@ -13,6 +13,7 @@ public sealed record TrayActions(
     Action OpenSettingsFile,
     Action OpenDataFolder,
     Action ReloadSettings,
+    Action ShowAbout,
     Action Quit);
 
 /// <summary>
@@ -85,6 +86,7 @@ public sealed class TrayController : IDisposable
         menu.Items.Add(Item("Reload Settings", actions.ReloadSettings));
         menu.Items.Add(Item("Open Data Folder…", actions.OpenDataFolder));
         menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(Item("About SitStand", actions.ShowAbout));
         menu.Items.Add(Item("Quit SitStand", actions.Quit));
         menu.NeedsUpdate += (_, _) => Refresh(updateMenu: true);
         menu.Opening += (_, _) => _menuOpen = true;

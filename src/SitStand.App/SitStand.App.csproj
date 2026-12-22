@@ -5,6 +5,9 @@
     <AssemblyName>SitStand</AssemblyName>
     <RootNamespace>SitStand.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The exe's icon in File Explorer and the taskbar. Generated from artwork/ by scripts/generate-icons.cs;
+         the tray icon is drawn at run time by TrayIconRenderer and does not use it. -->
+    <ApplicationIcon>Assets\SitStand.ico</ApplicationIcon>
     <!-- Binding errors become build errors instead of silently blank UI. -->
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

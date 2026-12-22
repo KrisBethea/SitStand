@@ -5,7 +5,24 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!--
+    Application identity and version: the only place they are set. The SDK turns these into the assembly
+    attributes the About window reads, and into the Windows exe's version resource; scripts/bundle-macos.sh
+    copies VersionPrefix into the macOS Info.plist.
+
+    Every build is a development build, labelled VersionPrefix-dev, unless it is built with
+    -p:OfficialRelease=true. The SDK appends the Git commit to the informational version automatically:
+    VersionPrefix-dev+<full commit hash>.
+  -->
+  <PropertyGroup>
+    <VersionPrefix>0.3.0</VersionPrefix>
+    <VersionSuffix Condition="'$(VersionSuffix)' == '' and '$(OfficialRelease)' != 'true'">dev</VersionSuffix>
     <Product>SitStand</Product>
-    <Version>0.1.0</Version>
+    <Description>A personal sit/stand and movement tracker.</Description>
+    <Authors>Kristin Bethea</Authors>
+    <Company>Kristin Bethea</Company>
+    <Copyright>Copyright © 2026 Kristin Bethea</Copyright>
   </PropertyGroup>
 </Project>

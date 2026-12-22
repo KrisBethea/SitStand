@@ -1,0 +1,102 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SitStand.App.ViewModels"
+        x:Class="SitStand.App.Views.AboutWindow"
+        x:DataType="vm:AboutViewModel"
+        Title="About SitStand"
+        Icon="/Assets/SitStand.ico"
+        Width="460"
+        SizeToContent="Height"
+        CanResize="False"
+        CanMinimize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <!-- Cards use the same theme brush as the dashboard tiles, so they follow light and dark mode. -->
+    <Style Selector="Border.card">
+      <Setter Property="Padding" Value="16,10" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundListLowBrush}" />
+    </Style>
+    <Style Selector="Border.card Grid">
+      <Setter Property="ColumnSpacing" Value="16" />
+      <Setter Property="RowSpacing" Value="6" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Opacity" Value="0.65" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Opacity" Value="0.65" />
+      <Setter Property="Margin" Value="4,0,0,6" />
+    </Style>
+    <Style Selector="SelectableTextBlock.value">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </Window.Styles>
+
+  <Border Padding="28,28,28,20">
+    <StackPanel>
+      <Image Source="/Assets/SitStand-512.png" Width="96" Height="96"
+             HorizontalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      <TextBlock Text="SitStand" FontSize="26" FontWeight="SemiBold"
+                 HorizontalAlignment="Center" Margin="0,12,0,0" />
+      <TextBlock Text="{Binding Description}" Opacity="0.75" TextWrapping="Wrap" TextAlignment="Center"
+                 HorizontalAlignment="Center" Margin="0,2,0,0" />
+
+      <!-- Build details are selectable so they can be copied into a bug report. -->
+      <Border Classes="card" Margin="0,22,0,0">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+          <TextBlock Classes="label" Text="Version" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <SelectableTextBlock Classes="value" Text="{Binding Version}" />
+            <Border IsVisible="{Binding IsDevelopmentBuild}" VerticalAlignment="Center"
+                    CornerRadius="4" Padding="6,1" BorderThickness="1"
+                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+              <TextBlock Text="Development build" FontSize="11" Opacity="0.75" />
+            </Border>
+          </StackPanel>
+
+          <TextBlock Grid.Row="1" Classes="label" Text="Commit" />
+          <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding Commit}"
+                               ToolTip.Tip="{Binding CommitDetail}" />
+
+          <TextBlock Grid.Row="2" Classes="label" Text="System" />
+          <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding Platform}" />
+        </Grid>
+      </Border>
+
+      <TextBlock Classes="heading" Text="Development Team" Margin="4,20,0,6" />
+      <Border Classes="card">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+          <TextBlock Classes="label" Text="Creator &amp; Product Owner" />
+          <TextBlock Grid.Column="1" Text="Kristin Bethea" />
+          <TextBlock Grid.Row="1" Classes="label" Text="Product Manager" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Text="ChatGPT" />
+          <TextBlock Grid.Row="2" Classes="label" Text="Programmer" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Text="Claude" />
+        </Grid>
+      </Border>
+
+      <StackPanel Margin="0,20,0,0" Spacing="2" HorizontalAlignment="Center">
+        <TextBlock Text="Built with C#, .NET 10 and Avalonia." Opacity="0.75" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding Copyright}" Opacity="0.75" HorizontalAlignment="Center" />
+        <!-- The link text uses the theme's text colour rather than the system accent colour, which can be a grey
+             that is hard to read on the dark background. -->
+        <HyperlinkButton NavigateUri="{Binding Repository}" ToolTip.Tip="{Binding Repository}"
+                         AutomationProperties.Name="{Binding RepositoryText}"
+                         HorizontalAlignment="Center" Margin="0,4,0,0">
+          <TextBlock Text="{Binding RepositoryText}" TextDecorations="Underline"
+                     Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </HyperlinkButton>
+      </StackPanel>
+
+      <Button x:Name="CloseButton" Content="Close" IsDefault="True" IsCancel="True" MinWidth="88"
+              HorizontalAlignment="Right" HorizontalContentAlignment="Center" Margin="0,12,0,0" />
+    </StackPanel>
+  </Border>
+</Window>

@@ -11,8 +11,8 @@ using SitStand.Core.Model;
 namespace SitStand.App;
 
 /// <summary>
-/// UI composition root: owns the tray icon, the alert window and the dashboard, and wires tracker
-/// events (which arrive on the timer thread) onto the UI thread. Everything below this is either
+/// UI composition root: owns the tray icon, the alert window, the dashboard and the About window, and wires
+/// tracker events (which arrive on the timer thread) onto the UI thread. Everything below this is either
 /// plain Core/Storage or a dumb view.
 /// </summary>
 public sealed class AppShell : IDisposable
@@ -25,6 +25,7 @@ public sealed class AppShell : IDisposable
     private AlertWindow? _alert;
     private Guid _alertFor;
     private DashboardWindow? _dashboard;
+    private AboutWindow? _about;
 
     private AppShell(IClassicDesktopStyleApplicationLifetime desktop, AppHost host, SingleInstanceGuard instance)
     {
@@ -62,6 +63,7 @@ public sealed class AppShell : IDisposable
             OpenSettingsFile: () => Shell.Open(_host.SettingsStore.FilePath, _log),
             OpenDataFolder: () => Shell.Open(_host.Paths.DataDirectory, _log),
             ReloadSettings: ReloadSettings,
+            ShowAbout: ShowAbout,
             Quit: Quit));
 
         tracker.ReminderDue += (_, reminder) => Dispatcher.UIThread.Post(() => ShowAlert(reminder));
@@ -117,6 +119,21 @@ public sealed class AppShell : IDisposable
             _dashboard = null;
         };
         _dashboard = window;
+        window.Show();
+        window.Activate();
+    }
+
+    private void ShowAbout()
+    {
+        if (_about is not null)
+        {
+            _about.Activate();
+            return;
+        }
+
+        var window = new AboutWindow { DataContext = new AboutViewModel() };
+        window.Closed += (_, _) => _about = null;
+        _about = window;
         window.Show();
         window.Activate();
     }
