@@ -68,9 +68,11 @@ public sealed class SettingsWindowTests : SettingsFixture
             {
                 vm.SelectedTab = tab;
                 vm.Sitting.Minutes = 0;
+                vm.Exercise.Minutes = 90; // as long as the standing reminder, which brings up the notice
                 vm.Exercises[1].Text = vm.Exercises[0].Text;
                 vm.IsAdvancedOpen = true;
                 if (problem) vm.RestoreDefaultsCommand.Execute(null); // as much text at the bottom as there ever is
+                Assert.Equal(!problem, vm.Exercise.HasNotice);
                 Picture(window, $"settings-{theme}-{width}-tab{tab}{(problem ? "-problem" : "")}");
 
                 var controls = window.GetVisualDescendants().OfType<Control>()

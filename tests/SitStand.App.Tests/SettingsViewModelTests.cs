@@ -226,6 +226,59 @@ public sealed class SettingsViewModelTests : SettingsFixture
         Assert.Equal(TimeSpan.FromMinutes(90), field.Value); // switched on: starts at the default
     }
 
+    // ---- the two standing reminders ----
+
+    [Theory]
+    [InlineData(90, 30, false)]
+    [InlineData(90, 89, false)]
+    [InlineData(90, 90, true)]
+    [InlineData(90, 120, true)]
+    public void An_exercise_interval_that_is_not_shorter_than_the_standing_one_is_pointed_out(int standing, int exercise, bool notice)
+    {
+        InUse(TrackerSettings.Default with
+        {
+            StandingReminderInterval = TimeSpan.FromMinutes(standing),
+            StandingExerciseReminderInterval = TimeSpan.FromMinutes(exercise),
+        });
+        Assert.Equal(notice, Open().Exercise.HasNotice); // straight away, not only after a change
+    }
+
+    [Fact]
+    public void The_notice_follows_changes_to_either_reminder()
+    {
+        var vm = Open();
+        Assert.False(vm.Exercise.HasNotice);
+        vm.Standing.Minutes = 30;
+        Assert.True(vm.Exercise.HasNotice);
+        vm.Standing.IsOn = false;
+        Assert.False(vm.Exercise.HasNotice);
+        vm.Standing.IsOn = true;
+        Assert.True(vm.Exercise.HasNotice);
+        vm.Exercise.IsOn = false;
+        Assert.False(vm.Exercise.HasNotice);
+        vm.Exercise.IsOn = true;
+        vm.Exercise.Minutes = null; // a real error speaks for itself
+        Assert.True(vm.Exercise.HasError);
+        Assert.False(vm.Exercise.HasNotice);
+        vm.Exercise.Minutes = 40;
+        Assert.True(vm.Exercise.HasNotice);
+        vm.RestoreDefaultsCommand.Execute(null);
+        Assert.False(vm.Exercise.HasNotice);
+    }
+
+    [Fact]
+    public async Task The_notice_does_not_stop_a_save()
+    {
+        InUse(TrackerSettings.Default);
+        var vm = Open();
+        vm.Exercise.Minutes = 120;
+        Assert.True(vm.Exercise.HasNotice);
+        Assert.False(vm.Exercise.HasError);
+        await Save(vm);
+        Assert.True(Closed);
+        Assert.Equal(TimeSpan.FromMinutes(120), Tracker.Settings.StandingExerciseReminderInterval);
+    }
+
     // ---- exercises ----
 
     [Fact]

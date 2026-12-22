@@ -59,6 +59,12 @@ public sealed partial class DurationField : ViewModelBase
 
     public bool HasError => Error is not null;
 
+    /// <summary>Something worth knowing about this choice. Unlike an <see cref="Error"/>, it never stops a save.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotice))]
+    private string? _notice;
+    public bool HasNotice => Notice is not null;
+
     /// <summary>The same time in words where that helps: 135 minutes, or a hand-written 20 seconds. Not "30 minutes" twice.</summary>
     public string Reading =>
         !IsOn ? "Off"

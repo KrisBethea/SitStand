@@ -21,10 +21,10 @@ src/
   SitStand.Storage/     Append-only JSONL journal, heartbeat file, settings.json, per-OS paths.
   SitStand.App/         Avalonia shell: tray icon + native menu, alert window, dashboard, Settings and About windows.
 tests/
-  SitStand.Core.Tests/  182 tests. Tracker behaviour against FakeTimeProvider (sleep, snooze, skip, check-ins,
+  SitStand.Core.Tests/  184 tests. Tracker behaviour against FakeTimeProvider (sleep, snooze, skip, check-ins,
                         midnight, DST, restarts), exercise shuffle, failed and invalid settings files, plus
                         version metadata and the icon files.
-  SitStand.App.Tests/   42 tests. The Settings window: saving, validation, recovery, keyboard use and layout. Runs
+  SitStand.App.Tests/   48 tests. The Settings window: saving, validation, recovery, keyboard use and layout. Runs
                         the real window without a display. Set SITSTAND_SCREENSHOT_DIR to a folder to keep the pictures.
 artwork/
   SitStand-icon.png     Master app icon artwork, 1024 x 1024. The icon files below are generated from it.
@@ -105,7 +105,7 @@ There are three kinds of reminder. They share the one window, and only one is ev
 - **Still Standing** — restarts only the exercise clock. The standing time and the 90-minute standing reminder are untouched.
 - **No answer** — recorded as `Ignored`; you stay standing, and the next suggestion comes 30 minutes after this one appeared.
 - Only **I'm Moving** records a movement break. Still Standing and ignoring never do.
-- At 90 minutes the standing reminder and the third exercise reminder fall due together. Only the standing reminder appears, and the exercise clock restarts from then, so the next suggestion is at 120 minutes. More generally, whenever a reminder fires, the exercise clock restarts. A reminder that is still on screen holds back any other until it is answered or times out.
+- At 90 minutes the standing reminder and the third exercise reminder fall due together. Only the standing reminder appears, and the exercise clock restarts from then, so the next suggestion is at 120 minutes. With an exercise interval as long as the standing one or longer, the standing reminder keeps coming first and suggestions may never appear; the Settings window points this out. More generally, whenever a reminder fires, the exercise clock restarts. A reminder that is still on screen holds back any other until it is answered or times out.
 
 All three kinds respect pause, snooze (the menu's Snooze holds back the next one, whichever kind), active hours and sleep. After a quick restart, the check-in clocks pick up from the journal rather than starting over. Each exercise reminder also records which suggestion it showed, so the shuffle carries on across restarts and after you edit the list.
 

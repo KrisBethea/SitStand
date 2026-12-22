@@ -34,11 +34,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     public DurationField Sitting { get; } = new("Remind me after sitting for", "Time to stand up or move.",
         TrackerSettings.Default.SittingReminderInterval, 1, 1440, 5);
-    public DurationField Standing { get; } = new("Remind me after standing for", "Standing still for a long time isn't a break either.",
+    public DurationField Standing { get; } = new("Remind me to change activity after standing for", "Standing still for a long time isn't a break either.",
         TrackerSettings.Default.StandingReminderInterval!.Value, 1, 1440, 5, optional: true);
     public DurationField Moving { get; } = new("Check in while I'm moving every", "Asks whether you're still moving.",
         TrackerSettings.Default.MovingReminderInterval!.Value, 1, 1440, 5, optional: true);
-    public DurationField Exercise { get; } = new("Suggest an exercise while I'm standing every", "Uses your list on the Exercises tab.",
+    public DurationField Exercise { get; } = new("Suggest an exercise while I'm standing every",
+        "Suggests a short exercise while you continue standing. If both standing reminders are due at the same time, the change-activity reminder takes priority. Uses your list on the Exercises tab.",
         TrackerSettings.Default.StandingExerciseReminderInterval!.Value, 1, 1440, 5, optional: true);
     public DurationField Snooze { get; } = new("Snooze for", "Also how soon an unanswered reminder to move comes back.",
         TrackerSettings.Default.SnoozeDuration, 1, 240, 1);
@@ -115,6 +116,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
     {
         (_tracker, _store, _openFile, _log) = (tracker, store, openFile, log ?? NullLogger.Instance);
         ReminderFields = [Sitting, Standing, Moving, Exercise, Snooze, Timeout];
+        Standing.PropertyChanged += OnStandingReminderChanged;
+        Exercise.PropertyChanged += OnStandingReminderChanged;
 
         var format = CultureInfo.CurrentCulture.DateTimeFormat;
         Days = Enumerable.Range(0, 7)
@@ -215,6 +218,27 @@ public sealed partial class SettingsViewModel : ViewModelBase
         ExerciseSuggestions = new TextList(Exercises.Select(e => e.Trimmed)),
         DisabledExerciseSuggestions = new TextList(Exercises.Where(e => !e.IsEnabled).Select(e => e.Trimmed)),
     };
+
+    // ---- the two standing reminders ----
+
+    private void OnStandingReminderChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(DurationField.Minutes) or nameof(DurationField.IsOn)) CheckStandingReminders();
+    }
+
+    /// <summary>
+    /// Every reminder restarts the exercise clock, so with an exercise interval no shorter than the standing one, the
+    /// change-activity reminder keeps getting there first. That is a choice someone may want, so it is only pointed out.
+    /// </summary>
+    private void CheckStandingReminders()
+    {
+        var suppressed = !Standing.HasError && !Exercise.HasError
+                         && Standing.Value is { } standing && Exercise.Value is { } exercise
+                         && exercise >= standing;
+        Exercise.Notice = suppressed
+            ? "Exercise suggestions may not appear. The change-activity reminder is due first, or at the same time, and restarts the exercise timer. To see suggestions, choose a shorter time here."
+            : null;
+    }
 
     // ---- active hours ----
 

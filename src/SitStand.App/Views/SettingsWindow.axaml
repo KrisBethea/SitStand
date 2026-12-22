@@ -53,7 +53,7 @@
   <Window.DataTemplates>
     <!-- One length of time: what it is on the left, minutes on the right, and the same time in words underneath. -->
     <DataTemplate x:DataType="vm:DurationField">
-      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16">
         <StackPanel VerticalAlignment="Center" Spacing="2">
           <CheckBox IsVisible="{Binding IsOptional}" IsChecked="{Binding IsOn}" MinHeight="24">
             <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
@@ -73,6 +73,11 @@
         <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="error" HorizontalAlignment="Right"
                    Text="{Binding Error}" IsVisible="{Binding HasError}"
                    AutomationProperties.LiveSetting="Polite" />
+        <!-- For information only, so it looks like the notice at the top of the window and not like an error. -->
+        <Border Grid.Row="2" Grid.ColumnSpan="2" IsVisible="{Binding HasNotice}" Margin="0,6,0,0" Padding="10,6" CornerRadius="6"
+                BorderThickness="1" BorderBrush="{DynamicResource NoticeBorder}" Background="{DynamicResource NoticeBackground}">
+          <TextBlock Text="{Binding Notice}" FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </Border>
       </Grid>
     </DataTemplate>
   </Window.DataTemplates>

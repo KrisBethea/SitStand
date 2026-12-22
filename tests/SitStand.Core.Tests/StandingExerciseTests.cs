@@ -164,6 +164,28 @@ public class StandingExerciseTests
         Assert.Equal(h.Start + Minutes(120), h.Tracker.Snapshot.NextCheckInAt);
     }
 
+    /// <summary>What the notice in the Settings window is about.</summary>
+    [Theory]
+    [InlineData(30)]
+    [InlineData(45)]
+    public void An_exercise_interval_no_shorter_than_the_standing_one_never_gets_its_turn(int exerciseMinutes)
+    {
+        var h = new TrackerHarness(new TrackerSettings
+        {
+            StandingReminderInterval = Minutes(30),
+            StandingExerciseReminderInterval = Minutes(exerciseMinutes),
+        });
+        h.Tracker.StartStanding();
+        for (var i = 0; i < 6; i++)
+        {
+            h.Advance(Minutes(30));
+            h.Tracker.Skip();
+        }
+
+        Assert.Equal(6, h.Fired.Count);
+        Assert.All(h.Fired, r => Assert.Equal(ReminderKind.Break, r.Kind));
+    }
+
     [Fact]
     public void Continue_on_a_standing_reminder_restarts_its_clock_like_skip()
     {
