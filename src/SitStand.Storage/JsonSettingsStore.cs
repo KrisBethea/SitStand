@@ -65,7 +65,7 @@ public sealed class JsonSettingsStore : ISettingsStore
             try
             {
                 var settings = Parse(contents);
-                KeepAsLastValid(contents);
+                TryKeepAsLastValid(contents);
                 return new SettingsLoad(settings);
             }
             catch (Exception ex)
@@ -118,12 +118,12 @@ public sealed class JsonSettingsStore : ISettingsStore
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
             if (File.Exists(FilePath))
             {
-                // Not being able to read it means not being able to keep a copy, so that stops the save too.
+                // Nothing is replaced until a copy of it is safe, so failing to read it or to keep the copy stops the save.
                 var existing = _files.Read(FilePath);
                 if (existing.AsSpan().SequenceEqual(contents)) return;
 
-                if (IsValid(existing)) KeepAsLastValid(existing);
-                else KeepInvalidCopy(existing);
+                if (IsValid(existing)) BackUp(Path.GetFileName(BackupPath), () => KeepAsLastValid(existing));
+                else BackUp("settings.invalid-….json", () => KeepInvalidCopy(existing));
             }
             _files.Replace(FilePath, contents);
         }
@@ -156,13 +156,30 @@ public sealed class JsonSettingsStore : ISettingsStore
         return reader.ReadToEnd();
     }
 
-    /// <summary>Best effort: the settings being read or saved are themselves valid, so this never gets in their way.</summary>
-    private void KeepAsLastValid(byte[] contents)
+    private static void BackUp(string name, Action keep)
     {
         try
         {
-            if (File.Exists(BackupPath) && _files.Read(BackupPath).AsSpan().SequenceEqual(contents)) return;
-            _files.Replace(BackupPath, contents);
+            keep();
+        }
+        catch (Exception ex)
+        {
+            throw new SettingsBackupException(name, ex);
+        }
+    }
+
+    private void KeepAsLastValid(byte[] contents)
+    {
+        if (File.Exists(BackupPath) && _files.Read(BackupPath).AsSpan().SequenceEqual(contents)) return;
+        _files.Replace(BackupPath, contents);
+    }
+
+    /// <summary>Best effort, for reading: nothing is being replaced, so valid settings are used whether or not they can be backed up.</summary>
+    private void TryKeepAsLastValid(byte[] contents)
+    {
+        try
+        {
+            KeepAsLastValid(contents);
         }
         catch (Exception ex)
         {
@@ -170,7 +187,7 @@ public sealed class JsonSettingsStore : ISettingsStore
         }
     }
 
-    /// <summary>Someone typed this file. If a copy can't be kept, the save must not go ahead, so failures are thrown.</summary>
+    /// <summary>Someone typed this file, so it is kept as it is, next to the one that replaces it.</summary>
     private void KeepInvalidCopy(byte[] contents)
     {
         var folder = Path.GetDirectoryName(FilePath)!;

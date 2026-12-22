@@ -18,6 +18,7 @@ public abstract class SettingsFixture : IDisposable
     protected FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 9, 28, 13, 0, 0, TimeSpan.Zero));
     protected ActivityTracker Tracker { get; }
     protected bool RefuseSaves { get; set; }
+    protected bool RefuseBackups { get; set; }
     protected bool Closed { get; private set; }
     protected List<SettingsProblem?> Problems { get; } = [];
 
@@ -26,7 +27,7 @@ public abstract class SettingsFixture : IDisposable
         Directory.CreateDirectory(_dir);
         Store = new JsonSettingsStore(FilePath, files: new AtomicFile((from, to) =>
         {
-            if (RefuseSaves) throw new UnauthorizedAccessException("Access to the path is denied.");
+            if (RefuseSaves || (RefuseBackups && to.EndsWith(".bak", StringComparison.Ordinal))) throw new UnauthorizedAccessException("Access to the path is denied.");
             File.Move(from, to, overwrite: true);
         }, wait: _ => { }));
         Tracker = new ActivityTracker(TrackerSettings.Default, new ActivityHistory(), new InMemoryJournal(), Time);

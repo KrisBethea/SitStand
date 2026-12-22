@@ -90,6 +90,33 @@ public sealed class SettingsViewModelTests : SettingsFixture
         Assert.Equal(TimeSpan.FromMinutes(25), Store.Load().SittingReminderInterval);
     }
 
+    [Fact]
+    public async Task A_backup_that_fails_stops_the_save_and_keeps_the_edits()
+    {
+        InUse(TrackerSettings.Default);
+        File.WriteAllText(FilePath, """{ "sittingReminderInterval": "00:20:00" }""");
+        var before = File.ReadAllText(FilePath);
+        RefuseBackups = true;
+        var vm = Open();
+        vm.Sitting.Minutes = 25;
+        vm.Exercises[0].Text = "March on the spot.";
+        await Save(vm);
+
+        Assert.False(Closed);
+        Assert.True(vm.IsStatusError);
+        Assert.Contains("settings.json.bak", vm.Status);
+        Assert.Contains("still in this window", vm.Status);
+        Assert.Equal(25, vm.Sitting.Minutes);
+        Assert.Equal("March on the spot.", vm.Exercises[0].Text);
+        Assert.Equal(before, File.ReadAllText(FilePath));
+        Assert.Equal(TrackerSettings.Default, Tracker.Settings);
+
+        RefuseBackups = false;
+        await Save(vm);
+        Assert.True(Closed);
+        Assert.Equal(TimeSpan.FromMinutes(25), Tracker.Settings.SittingReminderInterval);
+    }
+
     // ---- validation ----
 
     [Theory]

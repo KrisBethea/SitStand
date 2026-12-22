@@ -40,6 +40,8 @@ public sealed record SettingsProblem(SettingsProblemKind Kind, string Message)
 
     private static string Cause(Exception ex) => ex switch
     {
+        SettingsBackupException { InnerException: { } inner } backup =>
+            $"Your current settings have to be backed up first, and the backup ({backup.BackupName}) couldn't be written. {Cause(inner)}",
         UnauthorizedAccessException => "Access to the file was denied. It may be read-only, or open in another program.",
         DirectoryNotFoundException => "The settings folder is missing.",
         IOException => $"The file may be in use by another program, or the disk may be full. ({ex.Message})",
@@ -54,4 +56,11 @@ public sealed record SettingsProblem(SettingsProblemKind Kind, string Message)
         var end = ex.Message.IndexOf(" (Parameter", StringComparison.Ordinal);
         return end < 0 ? ex.Message : ex.Message[..end];
     }
+}
+
+/// <summary>A save that was stopped because what it would replace could not be backed up first. Nothing was replaced.</summary>
+public sealed class SettingsBackupException(string backupName, Exception inner)
+    : IOException($"Could not back up the current settings to {backupName}.", inner)
+{
+    public string BackupName => backupName;
 }

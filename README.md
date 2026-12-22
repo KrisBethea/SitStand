@@ -21,10 +21,10 @@ src/
   SitStand.Storage/     Append-only JSONL journal, heartbeat file, settings.json, per-OS paths.
   SitStand.App/         Avalonia shell: tray icon + native menu, alert window, dashboard, Settings and About windows.
 tests/
-  SitStand.Core.Tests/  180 tests. Tracker behaviour against FakeTimeProvider (sleep, snooze, skip, check-ins,
+  SitStand.Core.Tests/  182 tests. Tracker behaviour against FakeTimeProvider (sleep, snooze, skip, check-ins,
                         midnight, DST, restarts), exercise shuffle, failed and invalid settings files, plus
                         version metadata and the icon files.
-  SitStand.App.Tests/   41 tests. The Settings window: saving, validation, recovery, keyboard use and layout. Runs
+  SitStand.App.Tests/   42 tests. The Settings window: saving, validation, recovery, keyboard use and layout. Runs
                         the real window without a display. Set SITSTAND_SCREENSHOT_DIR to a folder to keep the pictures.
 artwork/
   SitStand-icon.png     Master app icon artwork, 1024 x 1024. The icon files below are generated from it.
@@ -159,7 +159,7 @@ A settings file from an earlier version keeps working: any key it doesn't mentio
 
 - **At startup**, SitStand runs with the defaults, opens the Settings window and says what is wrong and on which line. The menu shows **⚠ Settings file problem…** until it's dealt with. The file itself is left alone.
 - **On reload**, the settings already in use stay in use.
-- **On save**, a file with a mistake in it is only replaced after the window has said so, and a copy is kept as `settings.invalid-<date>-<time>.json`. If the copy can't be made, the file isn't replaced.
+- **On save**, the current settings are first copied to `settings.json.bak`. If that can't be done, nothing is replaced. A file with a mistake in it is only replaced after the window has said so, and a copy is kept as `settings.invalid-<date>-<time>.json`. If the copy can't be made, the file isn't replaced.
 - **If a save fails**, your changes stay in the window, and the saved settings are as they were. Files are written to a temporary file first and then moved into place, so there is never a half-written one.
 
 `settings.json.bak` is the last valid version SitStand read or replaced. **Use Last Valid Settings** in the warning loads it into the window.

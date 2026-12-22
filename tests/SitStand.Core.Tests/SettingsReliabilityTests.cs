@@ -61,13 +61,13 @@ public sealed class SettingsReliabilityTests : IDisposable
     public void Retries_are_bounded_and_the_real_error_comes_out()
     {
         new JsonSettingsStore(_path).Save(Mine);
+        new JsonSettingsStore(_path).Load(); // backed up already, so the save itself is what fails
         var original = File.ReadAllText(_path);
 
         var store = new JsonSettingsStore(_path, files: Refusing(int.MaxValue));
         Assert.Throws<UnauthorizedAccessException>(() => store.Save(TrackerSettings.Default));
 
-        // The backup is written first and gives up once, then the save itself.
-        Assert.Equal(AtomicFile.RetryDelays.Count * 2, _waits.Count);
+        Assert.Equal(AtomicFile.RetryDelays, _waits);
         Assert.True(AtomicFile.RetryDelays.Sum(d => d.TotalSeconds) < 1);
         Assert.Equal(original, File.ReadAllText(_path));
         Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
@@ -191,12 +191,46 @@ public sealed class SettingsReliabilityTests : IDisposable
         Assert.Equal(TrackerSettings.Default, store.Load());
     }
 
+    /// <summary>Refuses to write the backup, and nothing else.</summary>
+    private static readonly AtomicFile NoBackups = new((from, to) =>
+    {
+        if (to.EndsWith(".bak", StringComparison.Ordinal)) throw new UnauthorizedAccessException("Access to the path is denied.");
+        File.Move(from, to, overwrite: true);
+    }, wait: _ => { });
+
+    [Fact]
+    public void A_valid_file_is_not_replaced_when_it_cannot_be_backed_up()
+    {
+        const string mine = "{\n  // my own note\n  \"sittingReminderInterval\": \"00:45:00\"\n}";
+        File.WriteAllText(_path, mine);
+        var store = new JsonSettingsStore(_path, files: NoBackups);
+
+        var ex = Assert.Throws<SettingsBackupException>(() => store.Save(Mine));
+
+        Assert.Equal(mine, File.ReadAllText(_path));
+        Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
+        Assert.IsType<UnauthorizedAccessException>(ex.InnerException); // the real cause is not hidden
+        Assert.Contains("settings.json.bak", SettingsProblem.SaveFailed(ex));
+        Assert.Contains("Access to the file was denied", SettingsProblem.SaveFailed(ex));
+
+        new JsonSettingsStore(_path).Save(Mine); // once the backup can be written again, so can the settings
+        Assert.Equal(Mine, new JsonSettingsStore(_path).Load());
+    }
+
+    [Fact]
+    public void Reading_settings_does_not_depend_on_backing_them_up()
+    {
+        new JsonSettingsStore(_path).Save(Mine);
+        var load = new JsonSettingsStore(_path, files: NoBackups).TryLoad();
+        Assert.Equal(new SettingsLoad(Mine), load);
+    }
+
     [Fact]
     public void An_invalid_file_is_not_replaced_when_no_copy_of_it_can_be_kept()
     {
         File.WriteAllText(_path, Broken);
 
-        Assert.Throws<UnauthorizedAccessException>(() => new JsonSettingsStore(_path, files: Refusing(int.MaxValue)).Save(Mine));
+        Assert.Throws<SettingsBackupException>(() => new JsonSettingsStore(_path, files: Refusing(int.MaxValue)).Save(Mine));
 
         Assert.Equal(Broken, File.ReadAllText(_path));
     }
