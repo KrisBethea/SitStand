@@ -4,6 +4,7 @@
         x:Class="SitStand.App.Views.DashboardWindow"
         x:DataType="vm:DashboardViewModel"
         Title="SitStand — Dashboard"
+        Icon="/Assets/SitStand.ico"
         Width="720" Height="560"
         MinWidth="560" MinHeight="400"
         WindowStartupLocation="CenterScreen">

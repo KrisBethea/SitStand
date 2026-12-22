@@ -9,10 +9,14 @@
   <!-- Change this to your own reverse-DNS identifier before signing for distribution. -->
   <key>CFBundleIdentifier</key>
   <string>com.example.sitstand</string>
+  <!-- Both versions are replaced by scripts/bundle-macos.sh with VersionPrefix from Directory.Build.props.
+       0.0.0 here means the bundle was assembled some other way. -->
   <key>CFBundleVersion</key>
-  <string>0.1.0</string>
+  <string>0.0.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.1.0</string>
+  <string>0.0.0</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundleExecutable</key>
   <string>SitStand</string>
   <key>CFBundlePackageType</key>
