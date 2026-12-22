@@ -85,8 +85,14 @@
       <StackPanel Margin="0,20,0,0" Spacing="2" HorizontalAlignment="Center">
         <TextBlock Text="Built with C#, .NET 10 and Avalonia." Opacity="0.75" HorizontalAlignment="Center" />
         <TextBlock Text="{Binding Copyright}" Opacity="0.75" HorizontalAlignment="Center" />
-        <HyperlinkButton NavigateUri="{Binding Repository}" Content="{Binding RepositoryText}"
-                         ToolTip.Tip="{Binding Repository}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+        <!-- The link text uses the theme's text colour rather than the system accent colour, which can be a grey
+             that is hard to read on the dark background. -->
+        <HyperlinkButton NavigateUri="{Binding Repository}" ToolTip.Tip="{Binding Repository}"
+                         AutomationProperties.Name="{Binding RepositoryText}"
+                         HorizontalAlignment="Center" Margin="0,4,0,0">
+          <TextBlock Text="{Binding RepositoryText}" TextDecorations="Underline"
+                     Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </HyperlinkButton>
       </StackPanel>
 
       <Button x:Name="CloseButton" Content="Close" IsDefault="True" IsCancel="True" MinWidth="88"
