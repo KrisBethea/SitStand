@@ -25,12 +25,15 @@ public sealed record SegmentClosed(Guid SegmentId, DateTimeOffset At, SegmentSou
 /// <remarks>
 /// <see cref="Kind"/> is left out of the line when it is <see cref="ReminderKind.Break"/>, so break reminders are
 /// written exactly as before, and lines written before kinds existed read back as break reminders.
+/// <see cref="Suggestion"/> is the exercise a standing exercise reminder showed. It is left out when there is none, and
+/// lines from before it was recorded simply don't say.
 /// </remarks>
 public sealed record ReminderFired(
     Guid ReminderId,
     DateTimeOffset At,
     Activity Activity,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ReminderKind Kind = ReminderKind.Break)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ReminderKind Kind = ReminderKind.Break,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Suggestion = null)
     : JournalEntry(At);
 
 public sealed record ReminderResponded(Guid ReminderId, DateTimeOffset At, ReminderResponse Response)

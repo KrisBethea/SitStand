@@ -17,7 +17,7 @@
     VersionPrefix-dev+<full commit hash>.
   -->
   <PropertyGroup>
-    <VersionPrefix>0.3.0</VersionPrefix>
+    <VersionPrefix>0.4.0</VersionPrefix>
     <VersionSuffix Condition="'$(VersionSuffix)' == '' and '$(OfficialRelease)' != 'true'">dev</VersionSuffix>
     <Product>SitStand</Product>
     <Description>A personal sit/stand and movement tracker.</Description>

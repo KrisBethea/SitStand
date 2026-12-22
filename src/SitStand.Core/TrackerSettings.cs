@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -28,8 +29,24 @@ public sealed record TrackerSettings
     /// </summary>
     public TimeSpan? StandingExerciseReminderInterval { get; init; } = TimeSpan.FromMinutes(30);
 
-    /// <summary>The exercise suggestions, shown one per standing exercise reminder, in order. Empty (or null) shows none.</summary>
+    /// <summary>
+    /// The exercise suggestions, shown one per standing exercise reminder in shuffled order (see
+    /// <see cref="ExerciseRotation"/>). Empty (or null) shows none.
+    /// </summary>
     public TextList ExerciseSuggestions { get; init; } = DefaultExerciseSuggestions;
+
+    /// <summary>
+    /// Which of <see cref="ExerciseSuggestions"/> are switched off. They stay in that list, so they keep their place,
+    /// and so a version of the app from before this setting still reads the file.
+    /// </summary>
+    public TextList DisabledExerciseSuggestions { get; init; } = TextList.Empty;
+
+    /// <summary>The suggestions a reminder can show: no blanks, no repeats, nothing that is switched off.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> EnabledExerciseSuggestions =>
+        ExerciseRotation.Usable(ExerciseSuggestions)
+            .Except(ExerciseRotation.Usable(DisabledExerciseSuggestions), ExerciseRotation.SameExercise)
+            .ToArray();
 
     public static TextList DefaultExerciseSuggestions { get; } = new(
     [
@@ -89,6 +106,8 @@ public sealed record TrackerSettings
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
+        // A local file that people read and edit: keep apostrophes and accents as typed rather than as escape codes.
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         Converters = { new JsonStringEnumConverter() },
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,

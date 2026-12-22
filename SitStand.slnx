@@ -5,6 +5,7 @@
     <Project Path="src/SitStand.Storage/SitStand.Storage.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/SitStand.App.Tests/SitStand.App.Tests.csproj" />
     <Project Path="tests/SitStand.Core.Tests/SitStand.Core.Tests.csproj" />
   </Folder>
 </Solution>

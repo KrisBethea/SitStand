@@ -11,9 +11,9 @@ using SitStand.Core.Model;
 namespace SitStand.App;
 
 /// <summary>
-/// UI composition root: owns the tray icon, the alert window, the dashboard and the About window, and wires
-/// tracker events (which arrive on the timer thread) onto the UI thread. Everything below this is either
-/// plain Core/Storage or a dumb view.
+/// UI composition root: owns the tray icon, the alert window, the dashboard, the Settings window and the About
+/// window, and wires tracker events (which arrive on the timer thread) onto the UI thread. Everything below this is
+/// either plain Core/Storage or a dumb view.
 /// </summary>
 public sealed class AppShell : IDisposable
 {
@@ -26,6 +26,8 @@ public sealed class AppShell : IDisposable
     private Guid _alertFor;
     private DashboardWindow? _dashboard;
     private AboutWindow? _about;
+    private SettingsWindow? _settings;
+    private SettingsProblem? _settingsProblem;
 
     private AppShell(IClassicDesktopStyleApplicationLifetime desktop, AppHost host, SingleInstanceGuard instance)
     {
@@ -60,9 +62,8 @@ public sealed class AppShell : IDisposable
 
         _tray = new TrayController(tracker, _host.Time, new TrayActions(
             OpenDashboard: ShowDashboard,
-            OpenSettingsFile: () => Shell.Open(_host.SettingsStore.FilePath, _log),
+            OpenSettings: ShowSettings,
             OpenDataFolder: () => Shell.Open(_host.Paths.DataDirectory, _log),
-            ReloadSettings: ReloadSettings,
             ShowAbout: ShowAbout,
             Quit: Quit));
 
@@ -74,6 +75,13 @@ public sealed class AppShell : IDisposable
         });
 
         _log.LogInformation("SitStand ready. Data in {Dir}", _host.Paths.DataDirectory);
+
+        // A tray icon can be hidden, so a settings file that is being ignored gets a window, not just a menu item.
+        if (_host.StartupSettingsProblem is { } problem)
+        {
+            SettingsProblemChanged(problem);
+            ShowSettings();
+        }
     }
 
     private void ShowAlert(Reminder reminder)
@@ -138,18 +146,36 @@ public sealed class AppShell : IDisposable
         window.Activate();
     }
 
-    private void ReloadSettings()
+    private void ShowSettings()
     {
-        try
+        if (_settings is not null)
         {
-            var settings = _host.SettingsStore.Load();
-            _host.Tracker.UpdateSettings(settings);
-            _log.LogInformation("Settings reloaded from {Path}", _host.SettingsStore.FilePath);
+            _settings.Activate();
+            return;
         }
-        catch (Exception ex)
-        {
-            _log.LogError(ex, "Failed to reload settings");
-        }
+
+        var vm = new SettingsViewModel(
+            _host.Tracker,
+            _host.SettingsStore,
+            () => Shell.Open(_host.SettingsStore.FilePath, _log),
+            _settingsProblem,
+            _host.LoggerFactory.CreateLogger<SettingsViewModel>());
+        // Opening the window reads the file again, which can find a new problem or that an old one is gone.
+        SettingsProblemChanged(vm.Problem);
+
+        var window = new SettingsWindow { DataContext = vm };
+        vm.ProblemChanged += SettingsProblemChanged;
+        vm.RequestClose += window.Close;
+        window.Closed += (_, _) => _settings = null;
+        _settings = window;
+        window.Show();
+        window.Activate();
+    }
+
+    private void SettingsProblemChanged(SettingsProblem? problem)
+    {
+        _settingsProblem = problem;
+        if (_tray is not null) _tray.HasSettingsProblem = problem is not null;
     }
 
     private void Quit()

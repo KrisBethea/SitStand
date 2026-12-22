@@ -10,9 +10,8 @@ namespace SitStand.App.Tray;
 
 public sealed record TrayActions(
     Action OpenDashboard,
-    Action OpenSettingsFile,
+    Action OpenSettings,
     Action OpenDataFolder,
-    Action ReloadSettings,
     Action ShowAbout,
     Action Quit);
 
@@ -40,6 +39,7 @@ public sealed class TrayController : IDisposable
     private readonly TrayIcon _icon;
     private readonly NativeMenuItem _status;
     private readonly NativeMenuItem _today;
+    private readonly NativeMenuItem _settingsProblem;
     private readonly NativeMenuItem _moving;
     private readonly NativeMenuItem _standing;
     private readonly NativeMenuItem _sitting;
@@ -61,6 +61,7 @@ public sealed class TrayController : IDisposable
 
         _status = new NativeMenuItem("Starting…") { IsEnabled = false };
         _today = new NativeMenuItem("Today: —") { IsEnabled = false };
+        _settingsProblem = Item("⚠ Settings file problem…", actions.OpenSettings);
 
         _moving = Item("I'm Moving", tracker.StartMoving);
         _standing = Item("I'm Standing", tracker.StartStanding);
@@ -72,6 +73,7 @@ public sealed class TrayController : IDisposable
         var menu = new NativeMenu();
         menu.Items.Add(_status);
         menu.Items.Add(_today);
+        menu.Items.Add(_settingsProblem);
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(_moving);
         menu.Items.Add(_standing);
@@ -82,8 +84,7 @@ public sealed class TrayController : IDisposable
         menu.Items.Add(_resume);
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(Item("Open Dashboard", actions.OpenDashboard));
-        menu.Items.Add(Item("Open Settings File…", actions.OpenSettingsFile));
-        menu.Items.Add(Item("Reload Settings", actions.ReloadSettings));
+        menu.Items.Add(Item("Settings…", actions.OpenSettings));
         menu.Items.Add(Item("Open Data Folder…", actions.OpenDataFolder));
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(Item("About SitStand", actions.ShowAbout));
@@ -112,6 +113,9 @@ public sealed class TrayController : IDisposable
         _timer.Start();
     }
 
+    /// <summary>Whether settings.json has a problem the user should know about. Shown in the menu until it's dealt with.</summary>
+    public bool HasSettingsProblem { get; set; }
+
     private void Refresh(bool updateMenu = false)
     {
         var s = _tracker.Snapshot;
@@ -130,13 +134,15 @@ public sealed class TrayController : IDisposable
         _status.Header = StatusText(s);
         _today.Header = TodayText(s);
 
+        _settingsProblem.IsVisible = HasSettingsProblem;
+
         _moving.IsEnabled = s.Activity != Activity.Moving;
         _standing.IsEnabled = s.Activity != Activity.Standing;
         _sitting.IsEnabled = s.Activity != Activity.Sitting;
 
         var remindable = s.Activity is Activity.Sitting or Activity.Standing;
         _snooze.IsVisible = remindable;
-        _snooze.Header = $"Snooze {settings.SnoozeDuration.TotalMinutes:0} minutes";
+        _snooze.Header = $"Snooze {CheckInText.Spoken(settings.SnoozeDuration)}";
         _pause.IsVisible = !s.IsPaused;
         _pause.Header = $"Pause reminders for {Formatting.Coarse(settings.PauseDuration)}";
         _resume.IsVisible = s.IsPaused;

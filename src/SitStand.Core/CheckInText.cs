@@ -1,5 +1,3 @@
-using SitStand.Core.Model;
-
 namespace SitStand.Core;
 
 /// <summary>
@@ -19,20 +17,6 @@ public static class CheckInText
         $"You've been standing for {Spoken(elapsed)}.";
 
     public static string SuggestionLine(string suggestion) => $"Try this: {suggestion}";
-
-    /// <summary>
-    /// The suggestion for one exercise reminder, rotating through the list in order: the Nth exercise reminder in
-    /// history gets item N (wrapping round). Counted from history rather than kept in a counter, so the rotation
-    /// carries on across restarts. Null when there are no suggestions.
-    /// </summary>
-    public static string? ExerciseSuggestion(Reminder reminder, IReadOnlyList<Reminder> history, IReadOnlyList<string>? suggestions)
-    {
-        var usable = suggestions?.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToArray() ?? [];
-        if (usable.Length == 0) return null;
-
-        var earlier = history.Count(r => r.Kind == ReminderKind.StandingExercise && r.FiredAt < reminder.FiredAt);
-        return usable[earlier % usable.Length];
-    }
 
     /// <summary>"30 minutes", "90 minutes", "2 hours", "2 hours 15 minutes": minutes up to two hours, as people say them.</summary>
     public static string Spoken(TimeSpan t)

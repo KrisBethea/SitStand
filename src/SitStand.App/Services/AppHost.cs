@@ -15,6 +15,8 @@ public sealed class AppHost : IDisposable
     public ILoggerFactory LoggerFactory { get; }
     public TimeProvider Time { get; } = TimeProvider.System;
     public ISettingsStore SettingsStore { get; }
+    /// <summary>What was wrong with settings.json at startup, if anything. The app is then running on the defaults.</summary>
+    public SettingsProblem? StartupSettingsProblem { get; }
     public ActivityTracker Tracker { get; }
 
     private readonly IHeartbeatStore _heartbeat;
@@ -28,14 +30,15 @@ public sealed class AppHost : IDisposable
         _log = loggerFactory.CreateLogger<AppHost>();
 
         SettingsStore = new JsonSettingsStore(paths.SettingsFile, loggerFactory.CreateLogger<JsonSettingsStore>());
-        var settings = SettingsStore.Load();
+        var (settings, problem) = SettingsStore.TryLoad();
+        StartupSettingsProblem = problem;
 
         var journal = new JsonlJournal(paths.JournalDirectory, loggerFactory.CreateLogger<JsonlJournal>());
         var entries = journal.ReadAll();
         var history = ActivityHistory.FromEntries(entries);
         _log.LogInformation("Loaded {Entries} journal entries → {Segments} segments", entries.Count, history.Segments.Count);
 
-        _heartbeat = new HeartbeatFile(paths.HeartbeatFile);
+        _heartbeat = new HeartbeatFile(paths.HeartbeatFile, loggerFactory.CreateLogger<HeartbeatFile>());
         Tracker = new ActivityTracker(settings, history, journal, Time, loggerFactory.CreateLogger<ActivityTracker>());
         _loop = new TrackerLoop(Tracker, _heartbeat, Time, loggerFactory.CreateLogger<TrackerLoop>());
     }
@@ -59,7 +62,7 @@ public sealed class AppHost : IDisposable
     {
         _loop.Dispose();
         // A clean quit is a known-good "last seen" — the next start won't have to guess.
-        try { _heartbeat.Write(Time.GetLocalNow()); } catch { /* best effort */ }
+        _heartbeat.Write(Time.GetLocalNow());
         LoggerFactory.Dispose();
     }
 }

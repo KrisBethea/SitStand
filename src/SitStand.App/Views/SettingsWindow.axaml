@@ -1,0 +1,248 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SitStand.App.ViewModels"
+        x:Class="SitStand.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="SitStand — Settings"
+        Icon="/Assets/SitStand.ico"
+        Width="600" Height="680"
+        MinWidth="560" MinHeight="560"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <!-- Error text needs its own red per theme: one red can't be readable on both white and near-black. -->
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="ErrorText" Color="#B42318" />
+          <SolidColorBrush x:Key="NoticeBackground" Color="#FEF3C7" />
+          <SolidColorBrush x:Key="NoticeBorder" Color="#D97706" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="ErrorText" Color="#FDA29B" />
+          <SolidColorBrush x:Key="NoticeBackground" Color="#3B2A0A" />
+          <SolidColorBrush x:Key="NoticeBorder" Color="#F59E0B" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Window.Styles>
+    <!-- Cards use the same theme brush as the dashboard tiles and the About window. -->
+    <Style Selector="Border.card">
+      <Setter Property="Padding" Value="16,12" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundListLowBrush}" />
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.error">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource ErrorText}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="MinHeight" Value="38" />
+    </Style>
+  </Window.Styles>
+
+  <Window.DataTemplates>
+    <!-- One length of time: what it is on the left, minutes on the right, and the same time in words underneath. -->
+    <DataTemplate x:DataType="vm:DurationField">
+      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+        <StackPanel VerticalAlignment="Center" Spacing="2">
+          <CheckBox IsVisible="{Binding IsOptional}" IsChecked="{Binding IsOn}" MinHeight="24">
+            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+          </CheckBox>
+          <TextBlock IsVisible="{Binding IsRequired}" Text="{Binding Label}" TextWrapping="Wrap" />
+          <TextBlock Classes="hint" Text="{Binding Hint}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Width="190" Spacing="3">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <NumericUpDown Width="126" Value="{Binding Minutes}" IsEnabled="{Binding IsOn}"
+                           Minimum="0" Increment="{Binding Step}" FormatString="0.##"
+                           AutomationProperties.Name="{Binding MinutesName}" />
+            <TextBlock Text="minutes" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Classes="hint" Text="{Binding Reading}" />
+        </StackPanel>
+        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="error" HorizontalAlignment="Right"
+                   Text="{Binding Error}" IsVisible="{Binding HasError}"
+                   AutomationProperties.LiveSetting="Polite" />
+      </Grid>
+    </DataTemplate>
+  </Window.DataTemplates>
+
+  <DockPanel Margin="20,16,20,16">
+
+    <!-- A settings file that can't be used. Stays until it's fixed, reloaded or replaced. -->
+    <Border DockPanel.Dock="Top" IsVisible="{Binding HasProblem}" Margin="0,0,0,12" Padding="14,10" CornerRadius="8"
+            BorderThickness="1" BorderBrush="{DynamicResource NoticeBorder}" Background="{DynamicResource NoticeBackground}">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding Problem.Message, FallbackValue=''}" FontWeight="SemiBold" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock Text="{Binding ProblemDetail}" TextWrapping="Wrap" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Content="Open Settings File…" Command="{Binding OpenFileCommand}" />
+          <Button Content="Reload Settings" Command="{Binding ReloadCommand}" />
+          <Button Content="Use Last Valid Settings" Command="{Binding UseLastValidCommand}" IsVisible="{Binding CanUseLastValid}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
+    <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,12,0,0">
+      <Panel IsVisible="{Binding HasStatus}">
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding !IsStatusError}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Classes="error" FontSize="14" Text="{Binding Status}" IsVisible="{Binding IsStatusError}"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </Panel>
+
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+        <Button Content="Restore Defaults" Command="{Binding RestoreDefaultsCommand}"
+                AutomationProperties.HelpText="Resets reminder times, schedule and advanced settings. Keeps your exercises." />
+        <TextBlock Grid.Column="1" Classes="hint" VerticalAlignment="Center"
+                   Text="Resets reminders, schedule and advanced. Keeps your exercises." />
+        <Button Grid.Column="2" Content="Cancel" IsCancel="True" Command="{Binding CancelCommand}"
+                MinWidth="80" HorizontalContentAlignment="Center" />
+        <Button Grid.Column="3" Classes="accent" Content="{Binding SaveLabel}" IsDefault="True" Command="{Binding SaveCommand}"
+                MinWidth="80" HorizontalContentAlignment="Center" />
+      </Grid>
+    </StackPanel>
+
+    <TabControl SelectedIndex="{Binding SelectedTab}" Padding="0,12,0,0">
+      <!-- The right margin on each tab keeps the scroll bar off the controls. -->
+      <TabItem Header="Reminders">
+        <ScrollViewer>
+          <Border Classes="card" Margin="0,0,12,0">
+            <ItemsControl ItemsSource="{Binding ReminderFields}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="14" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </Border>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Schedule">
+        <ScrollViewer>
+          <StackPanel Spacing="12" Margin="0,0,12,0">
+            <Border Classes="card">
+              <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                  <CheckBox Content="Only remind me during active hours" IsChecked="{Binding UseActiveHours}" MinHeight="24" />
+                  <TextBlock Classes="hint" Text="Your time is tracked all day either way." />
+                </StackPanel>
+                <StackPanel Spacing="12" IsEnabled="{Binding UseActiveHours}">
+                  <WrapPanel ItemSpacing="10" LineSpacing="8">
+                    <TextBlock Text="From" VerticalAlignment="Center" />
+                    <TimePicker SelectedTime="{Binding ActiveFrom}" MinWidth="0" Width="190" AutomationProperties.Name="Active hours start" />
+                    <TextBlock Text="to" VerticalAlignment="Center" />
+                    <TimePicker SelectedTime="{Binding ActiveUntil}" MinWidth="0" Width="190" AutomationProperties.Name="Active hours end" />
+                  </WrapPanel>
+                  <ItemsControl ItemsSource="{Binding Days}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:DayOption">
+                        <ToggleButton Content="{Binding ShortName}" IsChecked="{Binding IsSelected}" MinWidth="56"
+                                      HorizontalContentAlignment="Center" AutomationProperties.Name="{Binding Name}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <TextBlock Classes="hint" IsVisible="{Binding IsOvernight}"
+                           Text="These hours run past midnight. The part after midnight belongs to the next day, so that day must be selected too." />
+                <TextBlock Classes="error" Text="{Binding HoursError}" IsVisible="{Binding HasHoursError}"
+                           AutomationProperties.LiveSetting="Polite" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card">
+              <ContentControl Content="{Binding Pause}" />
+            </Border>
+            <Expander Header="Advanced" IsExpanded="{Binding IsAdvancedOpen}" HorizontalAlignment="Stretch">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="A new day starts at" />
+                    <TextBlock Classes="hint" Text="Late work before this time counts toward the day before." />
+                  </StackPanel>
+                  <TimePicker Grid.Column="1" SelectedTime="{Binding DayStartsAt}" MinWidth="0" Width="190"
+                              AutomationProperties.Name="A new day starts at" />
+                </Grid>
+                <ContentControl Content="{Binding Gap}" />
+                <StackPanel Spacing="4">
+                  <WrapPanel ItemSpacing="8" LineSpacing="8">
+                    <Button Content="Open Settings File…" Command="{Binding OpenFileCommand}" />
+                    <Button Content="Reload Settings" Command="{Binding ReloadCommand}" />
+                  </WrapPanel>
+                  <TextBlock Classes="hint" Text="Reloading uses the file right away and discards unsaved changes in this window." />
+                </StackPanel>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Exercises">
+        <ScrollViewer>
+          <StackPanel Spacing="10" Margin="0,0,12,0">
+            <TextBlock TextWrapping="Wrap"
+                       Text="Shown one at a time while you're standing, in random order. Each one is shown once before any repeats. Uncheck an exercise to stop seeing it." />
+            <StackPanel Spacing="3">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox Text="{Binding NewExercise}" PlaceholderText="Add your own exercise"
+                         MaxLength="{x:Static vm:SettingsViewModel.MaxExerciseLength}" AutomationProperties.Name="New exercise">
+                  <TextBox.KeyBindings>
+                    <!-- Enter here adds the exercise instead of pressing Save. -->
+                    <KeyBinding Gesture="Enter" Command="{Binding AddExerciseCommand}" />
+                  </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="1" Content="Add" Command="{Binding AddExerciseCommand}" />
+              </Grid>
+              <TextBlock Classes="error" Text="{Binding NewExerciseError}" IsVisible="{Binding HasNewExerciseError}"
+                         AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+
+            <Border Classes="card" Padding="12,8">
+              <ItemsControl ItemsSource="{Binding Exercises}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ExerciseItem">
+                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,3">
+                      <CheckBox IsChecked="{Binding IsEnabled}" MinWidth="0" Margin="0,0,6,0"
+                                AutomationProperties.Name="{Binding EnabledName}" />
+                      <TextBox Grid.Column="1" Text="{Binding Text}" MaxLength="{x:Static vm:SettingsViewModel.MaxExerciseLength}"
+                               AutomationProperties.Name="{Binding EditName}" />
+                      <Button Grid.Column="2" Content="Remove" Margin="8,0,0,0"
+                              Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).RemoveExerciseCommand}"
+                              CommandParameter="{Binding}" AutomationProperties.Name="{Binding RemoveName}" />
+                      <TextBlock Grid.Row="1" Grid.Column="1" Classes="error" Margin="0,2,0,2"
+                                 Text="{Binding Error}" IsVisible="{Binding HasError}"
+                                 AutomationProperties.LiveSetting="Polite" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+
+            <StackPanel Spacing="8">
+              <TextBlock Classes="hint" IsVisible="{Binding NoExercisesOn}"
+                         Text="No exercises are turned on, so the reminder will appear without a suggestion." />
+              <Button Content="Restore Built-in Exercises" Command="{Binding RestoreBuiltInExercisesCommand}"
+                      ToolTip.Tip="Brings back the original eight and keeps your own." />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>
