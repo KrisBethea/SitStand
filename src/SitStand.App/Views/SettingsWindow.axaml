@@ -179,7 +179,7 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                   <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="A new day starts at" />
-                    <TextBlock Classes="hint" Text="Late work before this time counts toward the day before." />
+                    <TextBlock Classes="hint" Text="Activity after midnight but before this time counts toward the previous day's totals." />
                   </StackPanel>
                   <TimePicker Grid.Column="1" SelectedTime="{Binding DayStartsAt}" MinWidth="0" Width="190"
                               AutomationProperties.Name="A new day starts at" />
