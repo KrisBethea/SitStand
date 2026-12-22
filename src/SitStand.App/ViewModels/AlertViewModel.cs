@@ -50,7 +50,7 @@ public sealed class AlertViewModel : ViewModelBase
             case ReminderKind.StandingExercise:
                 Title = CheckInText.StandingTitle;
                 Message = CheckInText.StandingMessage(snapshot.Elapsed);
-                Suggestion = CheckInText.ExerciseSuggestion(reminder, tracker.History.Reminders, settings.ExerciseSuggestions) is { } idea
+                Suggestion = reminder.Suggestion is { } idea
                     ? CheckInText.SuggestionLine(idea)
                     : null;
                 Footnote = CheckInText.Footnote;
@@ -66,8 +66,8 @@ public sealed class AlertViewModel : ViewModelBase
                           + (snapshot.SnoozeCount > 0 ? $" Snoozed {snapshot.SnoozeCount}× already." : "");
                 Footnote = "No answer for a few minutes counts as ignored.";
                 Add("I'm Moving", tracker.StartMoving, primary: true);
-                if (!standing && settings.StandingReminderInterval is not null) Add("I'm Standing", tracker.StartStanding);
-                Add($"Snooze {settings.SnoozeDuration.TotalMinutes:0} min", () => tracker.Snooze());
+                if (!standing) Add("I'm Standing", tracker.StartStanding);
+                Add($"Snooze {settings.SnoozeDuration.TotalMinutes:0} min", () => tracker.Snooze(settings.SnoozeDuration));
                 Add("Skip", tracker.Skip, minWidth: 70);
                 break;
         }

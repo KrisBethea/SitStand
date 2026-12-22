@@ -164,6 +164,28 @@ public class StandingExerciseTests
         Assert.Equal(h.Start + Minutes(120), h.Tracker.Snapshot.NextCheckInAt);
     }
 
+    /// <summary>What the notice in the Settings window is about.</summary>
+    [Theory]
+    [InlineData(30)]
+    [InlineData(45)]
+    public void An_exercise_interval_no_shorter_than_the_standing_one_never_gets_its_turn(int exerciseMinutes)
+    {
+        var h = new TrackerHarness(new TrackerSettings
+        {
+            StandingReminderInterval = Minutes(30),
+            StandingExerciseReminderInterval = Minutes(exerciseMinutes),
+        });
+        h.Tracker.StartStanding();
+        for (var i = 0; i < 6; i++)
+        {
+            h.Advance(Minutes(30));
+            h.Tracker.Skip();
+        }
+
+        Assert.Equal(6, h.Fired.Count);
+        Assert.All(h.Fired, r => Assert.Equal(ReminderKind.Break, r.Kind));
+    }
+
     [Fact]
     public void Continue_on_a_standing_reminder_restarts_its_clock_like_skip()
     {
@@ -293,23 +315,22 @@ public class StandingExerciseTests
     }
 
     [Fact]
-    public void Suggestions_rotate_in_order_and_wrap_around()
+    public void Suggestions_each_appear_once_before_any_repeats_and_never_twice_running()
     {
-        var settings = ExerciseOnly with
-        {
-            ExerciseSuggestions = new TextList(["March in place.", "Do some calf raises.", "Take a short walk."]),
-        };
-        var h = new TrackerHarness(settings);
+        string[] exercises = ["March in place.", "Do some calf raises.", "Take a short walk."];
+        var h = new TrackerHarness(ExerciseOnly with { ExerciseSuggestions = new TextList(exercises) });
         h.Tracker.StartStanding();
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 12; i++)
         {
             h.Advance(Minutes(30));
             h.Tracker.ContinueActivity();
         }
 
-        var shown = h.Fired.Select(r => CheckInText.ExerciseSuggestion(r, h.Reminders, settings.ExerciseSuggestions)).ToArray();
+        var shown = h.Fired.Select(r => r.Suggestion).ToArray();
 
-        Assert.Equal(new[] { "March in place.", "Do some calf raises.", "Take a short walk.", "March in place." }, shown);
+        Assert.Equal(12, shown.Length);
+        foreach (var round in shown.Chunk(3)) Assert.Equal(exercises.Order(), round.Order());
+        Assert.All(shown.Zip(shown.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));
     }
 
     [Fact]
@@ -318,31 +339,39 @@ public class StandingExerciseTests
         // Two exercise reminders in an earlier stretch; then the app was off for a few hours.
         var earlier = DefaultStart - Hours(3);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        string[] exercises = ["March in place.", "Do some calf raises.", "Take a short walk."];
         var existing = new JournalEntry[]
         {
             new SegmentOpened(Guid.NewGuid(), Activity.Standing, earlier, SegmentSource.UserAction),
-            new ReminderFired(first, earlier + Minutes(30), Activity.Standing, ReminderKind.StandingExercise),
+            new ReminderFired(first, earlier + Minutes(30), Activity.Standing, ReminderKind.StandingExercise, exercises[2]),
             new ReminderResponded(first, earlier + Minutes(30), ReminderResponse.Continued),
-            new ReminderFired(second, earlier + Minutes(60), Activity.Standing, ReminderKind.StandingExercise),
+            new ReminderFired(second, earlier + Minutes(60), Activity.Standing, ReminderKind.StandingExercise, exercises[0]),
             new ReminderResponded(second, earlier + Minutes(60), ReminderResponse.Continued),
         };
-        var h = new TrackerHarness(existing: existing, heartbeat: earlier + Minutes(61));
+        // Through the journal's own format, as a real restart would be.
+        var reread = existing.Select(e => JournalJson.Deserialize(JournalJson.Serialize(e))!);
+        var h = new TrackerHarness(new TrackerSettings { ExerciseSuggestions = new TextList(exercises) }, reread, heartbeat: earlier + Minutes(61));
 
         h.Tracker.StartStanding();
         h.Advance(Minutes(30));
 
-        var suggestion = CheckInText.ExerciseSuggestion(h.Fired.Single(), h.Reminders, h.Settings.ExerciseSuggestions);
-        Assert.Equal(TrackerSettings.DefaultExerciseSuggestions[2], suggestion);
+        Assert.Equal(exercises[1], h.Fired.Single().Suggestion); // the only one not shown yet
     }
 
     [Fact]
     public void No_suggestions_means_no_suggestion_line()
     {
-        var reminder = new Reminder(Guid.NewGuid(), DefaultStart, Activity.Standing, null, null, ReminderKind.StandingExercise);
+        Assert.Null(SuggestionWith(TextList.Empty));
+        Assert.Null(SuggestionWith(null!));
+        Assert.Equal("Do some calf raises.", SuggestionWith(new TextList(["  ", " Do some calf raises. "])));
 
-        Assert.Null(CheckInText.ExerciseSuggestion(reminder, [reminder], TextList.Empty));
-        Assert.Null(CheckInText.ExerciseSuggestion(reminder, [reminder], null));
-        Assert.Equal("Do some calf raises.", CheckInText.ExerciseSuggestion(reminder, [reminder], new TextList(["  ", " Do some calf raises. "])));
+        static string? SuggestionWith(TextList suggestions)
+        {
+            var h = new TrackerHarness(ExerciseOnly with { ExerciseSuggestions = suggestions });
+            h.Tracker.StartStanding();
+            h.Advance(Minutes(30));
+            return Assert.Single(h.Fired).Suggestion;
+        }
     }
 
     [Fact]

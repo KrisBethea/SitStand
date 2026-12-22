@@ -7,7 +7,8 @@ public sealed record Reminder(
     Activity ActivityAtFire,
     ReminderResponse? Response,
     DateTimeOffset? RespondedAt,
-    ReminderKind Kind = ReminderKind.Break)
+    ReminderKind Kind = ReminderKind.Break,
+    string? Suggestion = null)
 {
     public bool IsPending => Response is null;
 

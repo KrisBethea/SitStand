@@ -22,6 +22,7 @@ public sealed class ActivityTracker
     private readonly TimeProvider _time;
     private readonly IJournalWriter _journal;
     private readonly ILogger<ActivityTracker> _log;
+    private readonly Random _random;
 
     private TrackerSettings _settings;
     private bool _initialized;
@@ -54,7 +55,8 @@ public sealed class ActivityTracker
         ActivityHistory history,
         IJournalWriter journal,
         TimeProvider time,
-        ILogger<ActivityTracker>? log = null)
+        ILogger<ActivityTracker>? log = null,
+        Random? random = null)
     {
         settings.Validate();
         _settings = settings;
@@ -62,6 +64,7 @@ public sealed class ActivityTracker
         _journal = journal;
         _time = time;
         _log = log ?? NullLogger<ActivityTracker>.Instance;
+        _random = random ?? Random.Shared;
     }
 
     /// <summary>The open segment. Always present once <see cref="Initialize"/> has run.</summary>
@@ -159,8 +162,11 @@ public sealed class ActivityTracker
                 && DueReminderKind(now) is { } kind
                 && IsWithinActiveHours(now))
             {
-                fired = new Reminder(Guid.NewGuid(), now, Current.Activity, null, null, kind);
-                Apply(new ReminderFired(fired.Id, now, fired.ActivityAtFire, kind));
+                var suggestion = kind == ReminderKind.StandingExercise
+                    ? ExerciseRotation.Next(History.Reminders, _settings.EnabledExerciseSuggestions, _random)
+                    : null;
+                fired = new Reminder(Guid.NewGuid(), now, Current.Activity, null, null, kind, suggestion);
+                Apply(new ReminderFired(fired.Id, now, fired.ActivityAtFire, kind, suggestion));
                 // Any reminder restarts the check-in clock, so a check-in that came due at the same moment is
                 // absorbed rather than queued up behind this one.
                 _checkInAnchor = now;
